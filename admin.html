@@ -1010,7 +1010,7 @@ function scHandle(text){
   if(SC.mode==='score'){gbScanHit(id);return;}
   if(SC.mode==='stamp'){stHit(id);return;}
   var st=roster[id], day=scToday(), docId=day+'_'+id, use=scUse();
-  if(blkOnId(id,st.blk,day)===null){scBeep(false); scShow('bad',st.name,'Marked as not enrolled today. If they are back, change it in Setup \u2192 Roster.'); return;}
+  if(blkOnId(id,st.blk,day)===null){scBeep(false); scShow('bad',st.name,'Marked as not enrolled today. If they are back, change it in Setup \u2192 Class list.'); return;}
   if(!db){scBeep(false); scShow('bad','Not saved','Saving is not available in this view'); return;}
   var did=[], ent={id:null,name:st.name,ts:now};
   if(use!=='p'){
@@ -1172,12 +1172,12 @@ function viewScanTab(){
 
 var tab='home', sid=null, q='', expanded=null, armed=null, scAsk=null;
 /* Two tabs hold three sections each; the section you used last opens when you come back. */
-var GROUPS={totalsg:[['board','Board'],['totals','Table'],['recs','Records']],setup:[['import','Import'],['roster','Roster'],['classes','Classes'],['cards','Cards & lookup'],['terms','Terms']],care:[['fix','Fix'],['backup','Backup'],['log','Log']]};
-var grpLast={totalsg:'totals',setup:'import',care:'fix'};
+var GROUPS={totalsg:[['board','Board'],['totals','Table'],['recs','Records']],setup:[['roster','Class list'],['classes','Classes'],['cards','Cards & lookup'],['terms','Terms'],['import','Kobo']],care:[['fix','Fix'],['backup','Backup'],['log','Log']]};
+var grpLast={totalsg:'totals',setup:'roster',care:'fix'};
 function grpOf(t){for(var g in GROUPS){if(GROUPS[g].some(function(x){return x[0]===t;}))return g;} return null;}
 var blk='', pv=null, tq='';
 var loaded={roster:false,awards:false,config:false,imp:false}, slow=false, ready=false;
-var APP_VER='2026-12-24 v49', PST={ok:null,err:'',keep:null}, NOCOPY=false, UPD=null;
+var APP_VER='2026-12-24 v51', PST={ok:null,err:'',keep:null}, NOCOPY=false, UPD=null;
 var draft={rjoin:'',roster:'',rblk:null,link:null,form:null,csv:'',period:'',subj:undefined};
 var busy=false, usedraft='', useBusy=false, lastAw={};
 
@@ -1776,7 +1776,11 @@ function exportStudents(pub,quiet){
     else if(m==='big')toast('A data file is too large to publish. Tell your assistant.');
     else if(c==='permission-denied')toast('Publish was refused. Check the public project rules and the Google account.');
     else if(/popup/.test(c))toast('The sign-in popup was blocked or closed. Allow pop-ups for this site and try again.');
-    else lkFail(e);
+    else if(c==='auth/unauthorized-domain')toast('Sign-in is not allowed on '+location.hostname+' in your lookup project ('+PUB_CONFIG.projectId+'). Add it there: Authentication \u2192 Settings \u2192 Authorized domains.');
+    else if(c==='auth/operation-not-allowed'||c==='auth/configuration-not-found')toast('Google sign-in is off in your lookup project ('+PUB_CONFIG.projectId+'). Turn it on: Authentication \u2192 Sign-in method \u2192 Google.');
+    else if(c==='not-found'||c==='failed-precondition')toast('Your lookup project ('+PUB_CONFIG.projectId+') has no Firestore database yet. Create one: Firestore Database \u2192 Create database.');
+    else if(c==='auth/network-request-failed'||c==='unavailable')toast('No connection to Firebase. Check your internet and try again.');
+    else {lkFail(e); if(c||m){var tt=$('#toast span'); if(tt)tt.textContent+=' ('+(c||m)+')';}}
   }).then(function(){busy=false;});
 }
 function exportCodes(){
@@ -2281,7 +2285,7 @@ function importFiles(files){
 function ecCol(n){var s=''; while(n>0){var m=(n-1)%26; s=String.fromCharCode(65+m)+s; n=Math.floor((n-1)/26);} return s;}
 function ecNum(ref){var m=/^[A-Z]+/.exec(String(ref||'A')); m=m?m[0]:'A'; var n=0,i; for(i=0;i<m.length;i++)n=n*26+(m.charCodeAt(i)-64); return n;}
 function ecMatch(aoa){
-  var exact={}, byLast={}, rows=[], un=[];
+  var exact={}, byLast={}, rows=[], un=[], amb=[];
   Object.keys(roster).forEach(function(id){
     var nm=String(roster[id].name||''), ix=nm.indexOf(','), last=ix>=0?nm.slice(0,ix):nm, first=ix>=0?nm.slice(ix+1):'';
     var lk=scKey(last), fk=scKey(first), full=lk+fk;
@@ -2292,11 +2296,19 @@ function ecMatch(aoa){
     if(!last||!first||/^(MALE|FEMALE)$/i.test(last))continue;
     var lk=scKey(last), fk=scKey(first), full=lk+fk, ids=exact[full], id=null;
     if(ids&&ids.length===1)id=ids[0];
+    else if(ids&&ids.length>1){amb.push({r:i+1,ids:ids,nm:last+', '+first});continue;}
     else if(!ids){
       var c=(byLast[lk]||[]).filter(function(x){return x.full.indexOf(full)===0||full.indexOf(x.full)===0||scLev(x.full,full)<=2||(fk.length>=4&&x.first.slice(0,4)===fk.slice(0,4));});
       if(c.length===1)id=c[0].id;
     }
     if(id)rows.push({r:i+1,id:id}); else un.push(last+', '+first);
+  }
+  if(amb.length){
+    var today=ymdToday(), cnt={}, top=null, tn=-1;
+    rows.forEach(function(x){var st=roster[x.id]; if(!st)return; var b=blkOn(Object.assign({id:x.id},st),today)||st.blk||''; cnt[b]=(cnt[b]||0)+1;});
+    Object.keys(cnt).forEach(function(b){if(cnt[b]>tn){tn=cnt[b];top=b;}});
+    amb.forEach(function(a){var c=a.ids.filter(function(id){var st=roster[id]; return st&&(blkOn(Object.assign({id:id},st),today)||st.blk||'')===top;}); if(top!==null&&c.length===1)rows.push({r:a.r,id:c[0]}); else un.push(a.nm);});
+    rows.sort(function(x,y){return x.r-y.r;});
   }
   return {rows:rows,un:un};
 }
@@ -2356,7 +2368,7 @@ function skipCard(){
 }
 function viewImport(){
   var unl=imp.un||[];
-  return '<div class="card"><h2>Import from KoboToolbox</h2>'+
+  return '<div class="note" style="margin:0 0 12px">Only for stamps and participation recorded in KoboToolbox. To add students, use <button class="btn ghost" style="padding:3px 10px" data-tab="roster">Class list</button></div><div class="card"><h2>Import from KoboToolbox</h2>'+
     '<p class="mute">In KoboToolbox, open your project, go to Data → Downloads, choose XLS, and export. Then pick the downloaded file here. If your submissions are in more than one Kobo project, pick all their exports together.</p>'+
     '<label style="display:flex;gap:8px;align-items:flex-start;margin:6px 0 10px;font-weight:400"><input type="checkbox" id="impmerge"'+(impMerge?' checked':'')+' style="margin-top:3px"><span>Add to the current import. Days in the new file replace those same days, and every other day is kept. Untick it to replace everything with this file.</span></label>'+
     '<input type="file" id="impf" accept=".xlsx,.xls,.csv" multiple>'+
@@ -2373,17 +2385,69 @@ function viewImport(){
     '<p class="mute">Imported stamps are added to the stamps you gave in this app, and both show in Totals. If an imported stamp, point use or date is wrong, open the student in Totals and tap Remove (or the \u00d7 on a date). Removals are remembered when you import again.</p>';
 }
 function pvMsg(t){var el=$('#pvmsg'); if(!el)return; el.style.display='block'; el.textContent=t;}
+/* A grade sheet (the registrar's, or the GS tab of the class record) holds the class details above the
+   student list: SUBJECT, DESCRIPTION, SEMESTER, ACADEMIC YEAR on the left, UNITS, DAYS, TIME, ROOM on the right. */
+function gsHead(aoa){
+  var L={'SUBJECT':'code','DESCRIPTION':'desc','SEMESTER':'sem','ACADEMIC YEAR':'ay','UNITS':'units','DAYS':'days','TIME':'time','ROOM':'room','COURSE':'course'}, o={};
+  var lab=function(v){var k=String(v==null?'':v).replace(/[:\s]+$/,'').replace(/\s+/g,' ').trim().toUpperCase(); return L.hasOwnProperty(k)?L[k]:null;};
+  for(var r=0;r<Math.min(14,(aoa||[]).length);r++){
+    var row=aoa[r]||[];
+    for(var c=0;c<row.length;c++){
+      var k=lab(row[c]); if(!k||o[k])continue;
+      for(var d=c+1;d<row.length;d++){var v=String(row[d]==null?'':row[d]).trim(); if(!v||v===':')continue; if(lab(v))break; o[k]=v; break;}
+    }
+  }
+  if(o.sem&&/^[1-3]$/.test(o.sem))o.sem=['1st','2nd','3rd'][Number(o.sem)-1]+' Semester';
+  if(o.sem&&/^s(ummer)?$/i.test(o.sem))o.sem='Summer';
+  if(o.ay)o.ay=o.ay.replace(/\s*-\s*/,'-');
+  return o;
+}
+function gsRead(aoa){
+  var studs=[], seen={}, sex='';
+  (aoa||[]).forEach(function(row){
+    var c=-1,i;
+    for(i=0;i<row.length;i++){var v=String(row[i]==null?'':row[i]).trim().toUpperCase(); if(v==='MALE'||v==='FEMALE'){sex=v.charAt(0);} if(/^\d{2}-\d{4,7}$/.test(v)){c=i;break;}}
+    if(c<0)return;
+    var rest=[];
+    for(var j=c+1;j<row.length;j++){var x=String(row[j]==null?'':row[j]).trim(); if(x&&x!==',')rest.push(x);}
+    if(rest.length<1)return;
+    var sch=String(row[c]).trim(); if(seen[sch])return; seen[sch]=1;
+    var mi='', cy='';
+    rest.slice(2,6).forEach(function(x){if(!mi&&/^[A-Za-z\u00d1\u00f1]{1,3}\.?$/.test(x)&&!/^(jr|sr|ii|iii|iv)\.?$/i.test(x))mi=x.replace(/\.$/,'').toUpperCase(); else if(!cy&&/^[A-Za-z]{2,10}\s*-?\s*\d$/.test(x))cy=x.replace(/\s+/g,'');});
+    var st={sch:sch,name:titleCase(rest[0]+(rest[1]?', '+rest[1]:''))}; if(sex)st.sex=sex; if(mi)st.mi=mi; if(cy)st.cy=cy;
+    studs.push(st);
+  });
+  return {studs:studs,info:gsHead(aoa)};
+}
+/* the department heads listed in the grade sheet file, kept so the college head can be filled in */
+function gsHeads(aoa){var o={}; (aoa||[]).forEach(function(r){var d=String((r||[])[0]||'').trim(), h=String((r||[])[1]||'').trim(); if(/^college of /i.test(d)&&h)o[d]=h;}); return o;}
+function riWithHead(ri,heads){
+  ri=Object.assign({},ri||{}); heads=heads||config.cdh||{};
+  if(!ri.head&&ri.dep){var k=Object.keys(heads).filter(function(d){return d.toLowerCase()===String(ri.dep).toLowerCase().trim();})[0]; if(k)ri.head=heads[k];}
+  return ri;
+}
+/* class details from a file go into Setup -> Classes; a schedule typed by hand is replaced by the one in the file */
+function ciPut(map,sj,b,info){
+  var k=recKey(sj,b), cur=Object.assign({},(config.ci||{})[k]||{},map[k]||{}), n=Object.assign({},cur);
+  ['code','desc','units','days','time','room'].forEach(function(f){if(info[f])n[f]=f==='code'?recBase(info[f]):String(info[f]).slice(0,120);});
+  if(info.days||info.time){delete n.dw; delete n.t1; delete n.t2;}
+  map[k]=n;
+}
+function sjsFor(b){var l=subjects().filter(function(x){return sjTakes(x.id,b);}); return l.length?l.map(function(x){return x.id;}):[sjCur()];}
 function loadGrades(files){
   if(!files||!files.length)return;
   if(typeof XLSX==='undefined'){pvMsg('The spreadsheet reader did not load. Check your connection and reload.');return;}
   pvMsg('Reading…'); var list=[], chain=Promise.resolve();
   Array.prototype.forEach.call(files,function(f){
     chain=chain.then(function(){return readFile(f);}).then(function(buf){
-      var wb=XLSX.read(buf,{type:'array'}), studs=[], seen={};
+      var wb=XLSX.read(buf,{type:'array'}), studs=[], seen={}, info={}, heads={};
       wb.SheetNames.forEach(function(n){
-        parseGrade(XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:''})).forEach(function(st){if(!seen[st.sch]){seen[st.sch]=1;studs.push(st);}});
+        var aoa=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:''}), g=gsRead(aoa);
+        if(/college departments/i.test(n))heads=gsHeads(aoa);
+        g.studs.forEach(function(st){if(!seen[st.sch]){seen[st.sch]=1;studs.push(st);}});
+        if(g.studs.length&&!info.code&&!info.desc)info=g.info;
       });
-      list.push({file:f.name,block:blockFromName(f.name),studs:studs});
+      list.push({file:f.name,block:blockFromName(f.name),studs:studs,info:info,heads:heads});
     });
   });
   chain.then(function(){
@@ -2397,18 +2461,30 @@ function addPreview(){
   safeNext().then(function(n0){addPreview2(n0);}).catch(addErr);
 }
 function addPreview2(n){
-  var bySch={}, moves=[], today=ymdToday();
+  var bySch={}, moves=[], upds=[], today=ymdToday();
   Object.keys(roster).forEach(function(k){ if(roster[k].sch)bySch[roster[k].sch]=k; });
   var jobs=[], seen={};
   pv.forEach(function(x){ x.studs.forEach(function(st){
     if(seen[st.sch])return; seen[st.sch]=1;
     var ex=bySch[st.sch];
-    if(ex){ if((roster[ex].blk||'')!==x.block)moves.push([ex,x.block]); }
-    else{ n++; jobs.push({path:'roster/'+sidOf(n),set:{name:st.name,sch:st.sch,blk:x.block}}); }
+    var det={}; ['sex','mi','cy'].forEach(function(k){if(st[k])det[k]=st[k];});
+    if(ex){ if((roster[ex].blk||'')!==x.block)moves.push([ex,x.block]);
+      var ch={}; Object.keys(det).forEach(function(k){if(roster[ex][k]!==det[k])ch[k]=det[k];}); if(Object.keys(ch).length)upds.push([ex,ch]); }
+    else{ n++; jobs.push({path:'roster/'+sidOf(n),set:Object.assign({name:st.name,sch:st.sch,blk:x.block},det)}); }
   });});
+  var ci={}, nC=0, heads={}, sem='', ay='';
+  pv.forEach(function(x){var n2=x.info||{}; Object.assign(heads,x.heads||{}); if(n2.sem&&!sem)sem=n2.sem; if(n2.ay&&!ay)ay=n2.ay;
+    if(n2.code||n2.desc||n2.days){sjsFor(x.block).forEach(function(sj){ciPut(ci,sj,x.block,n2);}); nC++;}});
+  var cp={}; if(nC)cp.ci=Object.assign({},config.ci||{},ci);
+  if(Object.keys(heads).length)cp.cdh=heads;
+  var ri0=recRI(), ri1=riWithHead(Object.assign({},ri0,{sem:ri0.sem||sem,ay:ri0.ay||ay}),Object.keys(heads).length?heads:null);
+  if(JSON.stringify(ri1)!==JSON.stringify(ri0))cp.ri=ri1;
+  if(Object.keys(cp).length)cfgSet(cp).catch(function(){});
+  upds.forEach(function(u){setRoster(u[0],u[1]);});
+  var extra=(upds.length?', '+upds.length+' updated (male/female, middle initial, course & year)':'')+(nC?'; class details filled for '+nC+' block'+(nC===1?'':'s')+' in Setup \u2192 Classes':'');
   var hiN=n;
   moves.forEach(function(m){var cur=roster[m[0]].blk||'', p={}; if(!hasTl(m[0]))p['0']=cur; p[today]=m[1]; enrWrite(m[0],p,cur); logEv('roster',roster[m[0]].name+' moves from '+(cur||'no block')+' to '+m[1]+' from '+dayStr(today)+' (grade sheet import)',m[0]);});
-  if(!jobs.length){pv=null;toast(moves.length?moves.length+' student'+(moves.length===1?'':'s')+' moved to their new block from today':'Nothing new to add');render();return;}
+  if(!jobs.length){pv=null;toast((moves.length?moves.length+' student'+(moves.length===1?'':'s')+' moved to their new block from today':'No new students')+extra);render();return;}
   var done=0, chain=Promise.resolve();
   jobs.forEach(function(j){
     chain=chain.then(function(){
@@ -2416,14 +2492,16 @@ function addPreview2(n){
       return w.then(function(){done++; if(done%10===0||done===jobs.length)pvMsg('Saved '+done+' of '+jobs.length+'… keep this page open');});
     });
   });
-  chain.then(function(){return saveHi(hiN);}).then(function(){pv=null;logEv('roster','Saved '+jobs.length+' student change'+(jobs.length===1?'':'s')+' from the preview');toast('Done: '+jobs.length+' saved'+(moves.length?', '+moves.length+' moved to their new block from today':''));render();})
+  chain.then(function(){return saveHi(hiN);}).then(function(){pv=null;logEv('roster','Saved '+jobs.length+' student change'+(jobs.length===1?'':'s')+' from the preview');toast('Done: '+jobs.length+' added'+(moves.length?', '+moves.length+' moved to their new block from today':'')+extra);render();})
        .catch(function(e){pvMsg('Stopped after '+done+' ('+((e&&e.code)||'error')+'). You can run the import again; finished students are skipped.');});
 }
 function rosterImportCard(){
-  var h='<div class="card"><h2>Add students</h2><h3 class="h3">From grade sheet files</h3><p class="mute" style="margin-top:0">Choose one or more grade sheet files (.xlsx). Names and school IDs are read automatically, and the block name comes from the file name (you can edit it). Students already in the list are matched by school ID, so nothing is duplicated.</p><input type="file" id="rgf" accept=".xlsx,.xls" multiple>';
+  var h=(students().length&&!tplMeta?'<div class="note" style="margin:0 0 12px">Next: store your official class record (TMC E-Class Record) in Setup \u2192 Classes. It is needed to download the class record and print grade sheets. <button class="btn ghost" style="padding:3px 10px;margin-top:6px" data-tab="classes">Open Classes</button></div>':'')+'<div class="card"><h2>Add students</h2><h3 class="h3">From grade sheet files</h3><p class="mute" style="margin-top:0">Choose one or more grade sheet files (.xlsx), one per block. Everything is read from them: school IDs, names, male/female, middle initials and course &amp; year, and each class\u2019s subject, units, days, time and room (filled into Setup \u2192 Classes). The block name comes from the file name; you can edit it. Students already in the list are matched by school ID, so nothing is duplicated.</p><input type="file" id="rgf" accept=".xlsx,.xls" multiple>';
   if(pv&&pv.length){
     var total=0; pv.forEach(function(x){total+=x.studs.length;});
-    h+=pv.map(function(x,i){return '<div class="row" style="margin-top:8px"><div class="nm">'+esc(x.file)+'</div><span class="mute">'+x.studs.length+' students</span></div><input type="text" data-pvb="'+i+'" value="'+esc(x.block)+'" placeholder="Block name">';}).join('')+
+    h+=pv.map(function(x,i){var m=x.studs.filter(function(s){return s.sex==='M';}).length, f=x.studs.filter(function(s){return s.sex==='F';}).length, n=x.info||{};
+      var det=[n.code,n.units?n.units+' units':'',[n.days,n.time].filter(Boolean).join(' '),n.room].filter(Boolean).join(' \u00b7 ');
+      return '<div class="row" style="margin-top:8px"><div class="nm">'+esc(x.file)+'<div class="sub">'+(det?esc(det):'No class details found in this file')+'</div></div><span class="mute">'+x.studs.length+' students'+(m||f?' \u00b7 '+m+' male \u00b7 '+f+' female':'')+'</span></div><input type="text" data-pvb="'+i+'" value="'+esc(x.block)+'" placeholder="Block name">';}).join('')+
       '<div class="flex" style="margin-top:10px"><button class="btn" id="pvadd">Add '+total+' students</button><button class="btn ghost" id="pvclr">Cancel</button></div>';
   }
   return h+'<div id="pvmsg" class="note" style="display:none"></div>';
@@ -3289,7 +3367,7 @@ function bdRowsHtml(rows){
 }
 function bdHead(k,t,cls){var on=bdSort===k; return '<th class="'+(cls||'')+(on?' on':'')+'"><button data-bso="'+k+'" aria-sort="'+(on?(bdDir>0?'descending':'ascending'):'none')+'">'+t+(on&&k!=='risk'?(bdDir>0?' \u25BE':' \u25B4'):'')+'</button></th>';}
 function viewBoard(){
-  if(!students().length)return '<div class="card"><div class="empty">Add your students in Setup \u2192 Roster first.</div></div>';
+  if(!students().length)return '<div class="card"><div class="empty">Add your students in Setup \u2192 Class list first.</div></div>';
   var G=gbAny(), all=brdData(view());
   all.forEach(function(r){r.rk=bdRisk(r);});
   var rows=bdShow==='top'&&bdSort==='risk'?bdFilt(all):bdSorted(bdFilt(all)), lim=curT?absCfg().t:absCfg().s, bl=blocks();
@@ -3777,17 +3855,17 @@ function tplCheck(buf){
   });});
 }
 function tplSave(file){
-  if(!db||!file)return;
+  if(!db||!file)return Promise.resolve(false);
   recMsg('Checking the file\u2026');
-  readFile(file).then(function(buf){
+  return readFile(file).then(function(buf){
     return tplCheck(buf).then(function(n){
       var s=abb64(buf), parts=[], CH=600000, at=Date.now(), p=Promise.resolve();
       for(var i=0;i<s.length;i+=CH)parts.push(s.slice(i,i+CH));
       parts.forEach(function(x,i){p=p.then(function(){return db.raw.set('tpl','c'+i,{d:x,at:at});});});
       return p.then(function(){return db.raw.set('tpl','meta',{n:parts.length,at:at,name:String(file.name||'').slice(0,120),size:buf.byteLength,sheets:n});})
-        .then(function(){TPL=buf; logEv('settings','Stored the official class record file ('+(file.name||'')+', '+n+' class sheets)'); recMsg('Stored. It holds '+n+' class sheets per file.');});
+        .then(function(){TPL=buf; logEv('settings','Stored the official class record file ('+(file.name||'')+', '+n+' class sheets)'); recMsg('Stored. It holds '+n+' class sheets per file.'); return 'Stored for downloads ('+n+' class sheets per file).';});
     });
-  }).catch(function(e){recMsg((e&&e.message)||'Could not store the file.',true);});
+  }).catch(function(e){recMsg((e&&e.message)||'Could not store the file.',true); return false;});
 }
 function tplGet(){
   if(TPL)return Promise.resolve(TPL);
@@ -4405,12 +4483,12 @@ function gsRow(s,sj){
   if(t.every(function(x){return x!==null;})){fin=(t[0]+t[1]+t[2]+t[3])/4; rem=fin<=3?'Passed':'Failed';}
   return {t:t,fin:fin,rem:rem};
 }
-function recImport(file){
+function recImport(file,pre){
   if(!file||!db)return;
   if(typeof XLSX==='undefined'){recMsg('The spreadsheet tools did not load.',true);return;}
   recMsg('Reading\u2026');
   readFile(file).then(function(buf){
-    var wb=XLSX.read(buf,{type:'array'}), today=ymdToday(), nS=0, nC=0, ci={}, ri=null, sj=sjCur(), stu={};
+    var wb=XLSX.read(buf,{type:'array'}), today=ymdToday(), nS=0, nC=0, ci={}, ri=null, sj=sjCur(), stu={}, unm=[], lost=[], nF=0;
     students().forEach(function(s){stu[s.id]=s;});
     wb.SheetNames.forEach(function(nm){
       var ws=wb.Sheets[nm]; if(!ws)return;
@@ -4418,7 +4496,9 @@ function recImport(file){
       if(/^required info$/i.test(nm)){var g=function(r){return String(((aoa[r]||[])[1])||'').trim();}; ri={ins:g(2),dep:g(3),head:g(4),reg:g(5)}; return;}
       if(aoa.length<10)return;
       var r1=(aoa[0]||[]).map(function(x){return String(x||'').toUpperCase().trim();}); if(r1.indexOf('PRELIM')<0)return;
-      var mm=ecMatch(aoa); if(!mm.rows.length)return;
+      var mm=ecMatch(aoa); if(mm.rows.length)unm=unm.concat(mm.un); if(mm.rows.length||mm.un.length)nF++;
+      var v0=function(r,c){return String(((aoa[r]||[])[c])||'').trim();};
+      if(!mm.rows.length){if(mm.un.length)lost.push(nm+' ('+(v0(2,3)||'no subject')+(v0(3,4)?' '+v0(3,4):'')+(v0(4,4)?' '+v0(4,4):'')+')'); return;}
       var cnt={}; mm.rows.forEach(function(x){
         var s=stu[x.id]; if(!s)return; var row=aoa[x.r-1]||[], sex=x.r>=REC_MALE&&x.r<REC_MALE+REC_MAX?'M':(x.r>=REC_FEMALE&&x.r<REC_FEMALE+REC_MAX?'F':'');
         var patch={}; if(sex&&s.sex!==sex)patch.sex=sex; var mi=String(row[4]||'').trim(); if(mi&&mi!==s.mi)patch.mi=mi.slice(0,4); var cy=String(row[5]||'').trim(); if(cy&&cy!==s.cy)patch.cy=cy.slice(0,30);
@@ -4427,14 +4507,17 @@ function recImport(file){
       var main=null, top=-1; Object.keys(cnt).forEach(function(k){if(cnt[k]>top){top=cnt[k];main=k;}});
       var v=function(r,c){return String(((aoa[r]||[])[c])||'').trim();};
       var info={code:recBase(v(2,3)),desc:v(3,3),units:v(2,4),days:v(3,4),time:v(4,4),room:v(5,4)};
-      if(main!==null&&(info.code||info.desc)){ci[recKey(sj,main)]=info; nC++;}
+      if(main!==null&&(info.code||info.desc)){sjsFor(main).forEach(function(s2){ciPut(ci,s2,main,info);}); nC++;}
       if(!ri||!ri.sem){var sem=v(4,3), ay=v(5,3); if(sem||ay){ri=ri||{}; ri.sem=ri.sem||sem; ri.ay=ri.ay||ay;}}
     });
-    var patch={}; if(nC)patch.ci=ci;
-    if(ri){var cur=recRI(), o={}; ['ins','dep','head','reg','sem','ay'].forEach(function(k){o[k]=cur[k]||ri[k]||'';}); patch.ri=o;}
+    var patch={}; if(nC)patch.ci=Object.assign({},config.ci||{},ci);
+    if(ri){var cur=recRI(), o={}; ['ins','dep','head','reg','sem','ay'].forEach(function(k){o[k]=cur[k]||ri[k]||'';}); patch.ri=riWithHead(o);}
     if(Object.keys(patch).length)cfgSet(patch).catch(function(){});
     logEv('roster','Brought in class record details: '+nS+' students updated, '+nC+' class header'+(nC===1?'':'s'));
-    recMsg('Updated '+nS+' student'+(nS===1?'':'s')+' (male/female, middle initial, course & year) and '+nC+' class header'+(nC===1?'':'s')+'. Check them below.'); render();
+    var msg=(pre?pre+' ':'')+(nF?'From its classes: '+(nS?nS+' student'+(nS===1?'':'s')+' updated (male/female, middle initial, course & year)':'students already up to date')+', details filled for '+nC+' class'+(nC===1?'':'es')+'.':'It has no students yet, so nothing else was filled in.');
+    if(lost.length)msg+=' Not linked to a block here, because none of their students are in your class list: '+lost.join('; ')+'.';
+    if(unm.length)msg+=' '+unm.length+' name'+(unm.length===1?'':'s')+' did not match a student: '+unm.slice(0,8).join('; ')+(unm.length>8?' \u2026':'')+'. Check the spelling in Setup \u2192 Class list, or set those students by hand below.';
+    recMsg(msg,!!unm.length); render();
   }).catch(function(e){recMsg('Could not read the file ('+((e&&e.message)||'error')+').',true);});
 }
 
@@ -4442,7 +4525,7 @@ function recImport(file){
 var recSetup=false;
 function viewClasses(){recSetup=true; try{return viewRecs();}finally{recSetup=false;}}
 function viewRecs(){
-  if(!students().length)return '<div class="card"><div class="empty">Add your students in Setup \u2192 Roster first.</div></div>';
+  if(!students().length)return '<div class="card"><div class="empty">Add your students in Setup \u2192 Class list first.</div></div>';
   var ri=recDraft.ri||recRI(), cls=recClasses(), pr=recProblems(cls);
   if(recLast&&recLast.bad&&/^Fix these first/.test(recLast.t)&&!pr.length)recLast=null;   /* the problem it named is fixed */
   var h='<div class="card"><h2>Official class record and grade sheet</h2><p class="mute" style="margin-top:0">Both are made from the data in this app at the moment you tap the button, so they always agree with it and with each other. The class record is the TMC E-Class Record with every class, student, score, class participation and attendance filled in; the grade sheet is the GS page of that record, ready to print and sign.</p>'+
@@ -4451,14 +4534,15 @@ function viewRecs(){
     (pr.length?'<div class="note" style="border-left-color:var(--bad)"><b>Before printing or downloading:</b> '+pr.map(function(x){return esc(x.t);}).join('; ')+'. Set them in Setup \u2192 Classes. <button class="btn ghost" data-tab="classes" style="margin-top:6px">Open Classes</button></div>':'')+
     (navigator.onLine===false?'<p class="mute">You are offline: changes made on your other devices since you were last online are not in these files.</p>':'')+'</div>';
   if(!recSetup){
-  h+='<div class="card"><h2>The official class record file</h2><p class="mute" style="margin-top:0">Store the TMC E-Class Record file once; every download starts from a clean copy of it. Your other devices get it too.</p>'+
-    '<p>'+(tplMeta?'Stored: <b>'+esc(tplMeta.name||'class record')+'</b>, '+esc(fmt(tplMeta.at))+' \u00b7 '+(tplMeta.sheets||13)+' class sheets per file.':'<b>Not stored yet.</b>')+'</p>'+
-    '<label for="tplf">'+(tplMeta?'Replace it with':'Choose the file')+'</label><input type="file" id="tplf" accept=".xlsx"></div>';
+  h+='<div class="card"><h2>The official class record file</h2><p style="margin:0">'+(tplMeta?'Stored: <b>'+esc(tplMeta.name||'class record')+'</b>, '+esc(fmt(tplMeta.at))+'.':'<b>Not stored yet.</b> Upload it once in Setup \u2192 Classes.')+'</p><div class="flex" style="margin-top:8px"><button class="btn ghost" data-tab="classes">'+(tplMeta?'Replace it in Setup \u2192 Classes':'Open Setup \u2192 Classes')+'</button></div></div>';
     h+='<div class="card"><h2>Grade sheet for one block</h2>'+cls.map(function(c){return '<div class="row"><div class="nm">'+esc(recTitle(c))+'</div><button class="btn ghost" style="padding:6px 12px" data-gs1="'+esc(c.key)+'">Print</button></div>';}).join('')+
       '<p class="mute" style="margin-bottom:0">Signatures, class details and schedules are in Setup \u2192 Classes.</p></div>';
     return h;
   }
-  h='<div id="recmsg" class="note" style="'+(recLast?'border-left-color:'+(recLast.bad?'var(--bad)':'var(--acc)'):'display:none')+'">'+(recLast?esc(recLast.t):'')+'</div>';
+  h='<div class="card" id="tplcard"><h2>Official class record (TMC E-Class Record)</h2><p class="mute" style="margin-top:0">Upload it once per semester. It is stored for downloading the class record and printing grade sheets, and if it already has your classes (for example from the TMC desktop program), it also fills in what is missing below: subjects, schedules, signatures, and each student\u2019s male/female, middle initial and course &amp; year. Students are matched by name.</p>'+
+    '<p>'+(tplMeta?'Stored: <b>'+esc(tplMeta.name||'class record')+'</b>, '+esc(fmt(tplMeta.at))+' \u00b7 '+(tplMeta.sheets||13)+' class sheets per file.':'<b>Not stored yet.</b> Needed before you can download the class record.')+'</p>'+
+    '<label for="tplf">'+(tplMeta?'Replace it with':'Choose the file')+'</label><input type="file" id="tplf" accept=".xlsx"></div>'+
+    '<div id="recmsg" class="note" style="'+(recLast?'border-left-color:'+(recLast.bad?'var(--bad)':'var(--acc)'):'display:none')+'">'+(recLast?esc(recLast.t):'')+'</div>';
   h+='<div class="card"><h2>Signatures and semester</h2><p class="mute" style="margin-top:0">These go on every grade sheet and into the Required Info sheet.</p><div class="tgrid">'+
     [['ins','Instructor (your full name)'],['dep','College department'],['head','College head'],['reg','Registrar'],['sem','Semester (e.g. 1st Semester)'],['ay','Academic year (e.g. 2026-2027)']].map(function(o){
       return '<div><label for="ri_'+o[0]+'">'+o[1]+'</label><input type="text" id="ri_'+o[0]+'" data-ri="'+o[0]+'" value="'+esc(ri[o[0]]||'')+'" autocomplete="off"></div>';}).join('')+
@@ -4471,7 +4555,7 @@ function viewRecs(){
         return '<div><label for="ci_'+esc(c.key)+'_'+o[0]+'">'+o[1]+'</label><input type="text" id="ci_'+esc(c.key)+'_'+o[0]+'" data-ci="'+esc(c.key)+'|'+o[0]+'" value="'+esc(info[o[0]]||'')+'"'+(o[0]==='sc'?' placeholder="'+esc(ac||'Type a subject code first')+'"':'')+' autocomplete="off">'+(o[0]==='sc'?'<p class="mute" style="margin:4px 0 0;font-size:13px;overflow-wrap:anywhere">'+(ac?'Leave empty to use <b>'+esc(ac)+'</b>. ':'')+'Names this class\u2019s tabs in the class record file: '+esc(ac||'CMC-BLK6')+' and GS - '+esc(ac||'CMC-BLK6')+'.</p>':'')+'</div>';}).join('')+
       '</div>'+(function(){var sc=schOf(info); return '<label>Schedule</label><div class="dwrow" role="group" aria-label="Days">'+SCH_D.map(function(d){var on=sc.dw.indexOf(d[0])>=0; return '<button class="dwb'+(on?' on':'')+'" data-cidw="'+esc(c.key)+'|'+d[0]+'" aria-pressed="'+on+'">'+d[1]+'</button>';}).join('')+'</div>'+
         '<div class="flex" style="margin-top:8px;gap:8px;align-items:center"><input type="time" aria-label="Start time" data-ci="'+esc(c.key)+'|t1" value="'+esc(sc.t1)+'" style="max-width:150px"><span class="mute">to</span><input type="time" aria-label="End time" data-ci="'+esc(c.key)+'|t2" value="'+esc(sc.t2)+'" style="max-width:150px"></div>'+
-        ((info.days||info.time)&&!(sc.dw&&sc.t1)?'<p class="mute" style="margin:6px 0 0">Typed before: '+esc([info.days,info.time].filter(Boolean).join(' '))+'. Pick the days and times above so roll call can use them.</p>':'');})()+'</div><div class="flex" style="margin-top:10px"><button class="btn ghost" data-cisave="'+esc(c.key)+'">Save</button><button class="btn ghost" data-recopen="'+esc(c.key)+'">'+(open?'Close students':'Students: male/female, middle initial, course & year')+'</button></div>';
+        ((info.days||info.time)&&!(sc.dw&&sc.t1)?'<p class="mute" style="margin:6px 0 0">Typed before: '+esc([info.days,info.time].filter(Boolean).join(' '))+'. Pick the days and times above so roll call can use them.</p>':'');})()+'<div class="flex" style="margin-top:10px"><button class="btn ghost" data-cisave="'+esc(c.key)+'">Save</button><button class="btn ghost" data-recopen="'+esc(c.key)+'">'+(open?'Close students':'Students: male/female, middle initial, course & year')+'</button></div>';
     if(open){
       x+='<div class="flex" style="margin:12px 0 6px;gap:8px"><input type="text" id="cyall" placeholder="Course & year for all, e.g. BSIT-1" style="flex:1;min-width:160px" value="'+esc(recDraft.cy||'')+'"><button class="btn ghost" data-cyall="'+esc(c.key)+'">Set for all</button></div>'+
         c.st.map(function(s){return '<div class="row recrow"><div class="nm">'+esc(s.name)+'</div><span class="flex" style="gap:4px">'+['M','F'].map(function(k){return '<button class="sxb'+(s.sex===k?' on':'')+'" data-sx="'+esc(s.id)+'|'+k+'" aria-pressed="'+(s.sex===k)+'" title="'+(k==='M'?'Male':'Female')+'">'+k+'</button>';}).join('')+'</span>'+
@@ -4479,7 +4563,6 @@ function viewRecs(){
     }
     return x+'</div>';
   }).join('');
-  h+='<details class="card fold"><summary><b>Bring in details from a class record you already have</b><span class="mute">Used once, at the start of a semester</span></summary><p class="mute">If your students are already in a class record (for example from the TMC desktop program), pick that file to copy each student\'s male/female, middle initial and course & year, each class\'s subject, units, days, time and room, and the names in Required Info. Students are matched by name.</p><input type="file" id="recimp" accept=".xlsx,.xls"></details>';
   return h;
 }
 function bindRecs(app){
@@ -4502,15 +4585,14 @@ function bindRecs(app){
   Array.prototype.forEach.call(app.querySelectorAll('[data-cy]'),function(el){el.onchange=function(){setRoster(el.getAttribute('data-cy'),{cy:el.value.trim().slice(0,30)});};});
   var cya=$('#cyall'); if(cya)cya.oninput=function(){recDraft.cy=cya.value;};
   Array.prototype.forEach.call(app.querySelectorAll('[data-cyall]'),function(b){b.onclick=function(){var v=String(recDraft.cy||'').trim().slice(0,30); if(!v){toast('Type the course & year first');return;} var c=recClasses().filter(function(x){return x.key===b.getAttribute('data-cyall');})[0]; if(!c)return; c.st.forEach(function(s){if(s.cy!==v)setRoster(s.id,{cy:v});}); logEv('roster','Course & year set to '+v+' for '+(c.b||'no block')); recDraft.cy=''; render();};});
-  var tf=$('#tplf'); if(tf)tf.onchange=function(){if(tf.files&&tf.files[0])tplSave(tf.files[0]);};
-  var ri2=$('#recimp'); if(ri2)ri2.onchange=function(){if(ri2.files&&ri2.files[0])recImport(ri2.files[0]);};
+  var tf=$('#tplf'); if(tf)tf.onchange=function(){var f=tf.files&&tf.files[0]; if(!f)return; tplSave(f).then(function(ok){if(ok)recImport(f,ok);});};
 }
 
 /* ---- Stamp mode of the scanner: pick 1 to 5, scan a card, the stamp is saved ---- */
 function stOpen(){SC.mode='stamp'; SC.pts=SC.pts||1; SC.ask=null; SC.stlog=SC.stlog||[]; scOpen();}
 function stHit(id){
   var st=roster[id], day=scToday(), now=Date.now();
-  if(blkOnId(id,st.blk,day)===null){scBeep(false); scShow('bad',st.name,'Marked as not enrolled today. If they are back, change it in Setup \u2192 Roster.'); return;}
+  if(blkOnId(id,st.blk,day)===null){scBeep(false); scShow('bad',st.name,'Marked as not enrolled today. If they are back, change it in Setup \u2192 Class list.'); return;}
   if(!db){scBeep(false); scShow('bad','Not saved','Saving is not available in this view'); return;}
   /* the same card again within a minute is most likely a double scan: ask instead of adding */
   var prev=SC.stlog.filter(function(e){return e.sid===id;})[0];
@@ -5525,7 +5607,7 @@ var gbT=null, gbBlk=null, gbOpen=null, gbForm=null, gbPaste='', gbBad={};
 function gbTerm(){return gbT||termNow()||'p';}
 function gbBlock(){var bl=gbBlocks(); if(gbBlk!==null&&bl.indexOf(gbBlk)>=0)return gbBlk; return bl[0]||'';}
 function viewScores(){
-  if(!students().length)return '<div class="card"><div class="empty">Add your students in Setup → Roster first.</div></div>';
+  if(!students().length)return '<div class="card"><div class="empty">Add your students in Setup \u2192 Class list first.</div></div>';
   var t=gbTerm(), b=gbBlock(), bl=gbBlocks();
   var h='<div class="card">'+sjSelect()+'<div class="bar" style="margin:0 0 10px">'+(bl.length>1?'<label for="gbb">Block</label><select id="gbb">'+bl.map(function(x){return '<option value="'+esc(x)+'"'+(x===b?' selected':'')+'>'+esc(x||'No block')+'</option>';}).join('')+'</select>':'<b>'+esc(b||'All students')+'</b>')+'</div>'+
     '<div class="tbar" style="margin:0" role="group" aria-label="Term">'+TK.map(function(k){return '<button class="stab'+(t===k?' on':'')+'" data-gbt="'+k+'">'+TN[k]+'</button>';}).join('')+'</div></div>';
@@ -5704,7 +5786,7 @@ function viewTerms(){
     '<div class="tgrid">'+TK.map(function(k){return '<div><label for="ts_'+k+'">'+TN[k]+' starts'+(k==='p'?' (optional)':'')+'</label><input type="date" id="ts_'+k+'" data-ts="'+k+'" value="'+(d[k]?ymdInput(d[k]):'')+'"></div>';}).join('')+'</div>'+
     '<div class="flex" style="margin-top:12px"><button class="btn" id="tssave"'+(db?'':' disabled')+'>Save the dates</button>'+(termsReady()?'<span class="mute">Today falls in the <b>'+TN[termNow()]+'</b>.</span>':'<span class="mute">Until these are set, everything counts as Prelim.</span>')+'</div></div>';
   h+=sjCard();
-  h+='<div class="card"><h2>Students who join late, change block or drop</h2><p class="mute" style="margin-top:0">Record these in Setup \u2192 Roster with the day it happened. For the days and the quizzes, activities, projects and exams they were not enrolled for:</p>'+
+  h+='<div class="card"><h2>Students who join late, change block or drop</h2><p class="mute" style="margin-top:0">Record these in Setup \u2192 Class list with the day it happened. For the days and the quizzes, activities, projects and exams they were not enrolled for:</p>'+
     [['s','Leave them out of the grade (unless you enter a make-up score)'],['z','Count them as missed, the way the Excel class record does']].map(function(o){return '<label class="opt"><input type="radio" name="late" value="'+o[0]+'"'+((config.late==='z'?'z':'s')===o[0]?' checked':'')+'>'+o[1]+'</label>';}).join('')+
     '<p class="mute" style="margin-bottom:0">Days in another block always count with that block. When you write a term into the class record, you are told which students to check by hand.</p></div>';
   h+='<div class="card"><h2>How a term grade is worked out</h2><p class="mute" style="margin-top:0">The same parts, weights and grade table as the TMC E-Class Record, so a grade here matches the workbook.</p>'+
@@ -6213,7 +6295,7 @@ function noCopyCard(){
 function viewHome(){
   var st=students();
   if(!loaded.config||!loaded.roster)return '<div class="hc"><p class="mute" style="margin:0">Loading today\u2026</p></div>';
-  if(!st.length)return '<div class="hgrid"><div class="hc wide"><div class="hhead"><h2>Start here</h2></div><p style="margin:0 0 12px">Add your class list first. Everything else (roll call, stamps, scores) works from it.</p><button class="btn" data-tab="import">Add class list</button></div></div>';
+  if(!st.length)return '<div class="hgrid"><div class="hc wide"><div class="hhead"><h2>Start here</h2></div><p style="margin:0 0 12px">Add your class list first: upload your grade sheet files, or type the names. Everything else (roll call, stamps, scores) works from it.</p><button class="btn" data-tab="roster">Add class list</button></div></div>';
   if(!loaded.config||!loaded.roster)return '<div class="hc"><p class="mute" style="margin:0">Loading today\u2026</p></div>';
   return '<div class="hcols"><div class="hcl">'+hmToday()+hmAttention()+'</div><div class="hcr">'+hmBoard()+'</div></div>';
 }
@@ -6570,13 +6652,13 @@ function setupDecode(t){
   t=String(t||'').replace(/\s+/g,''); if(t.indexOf('CS1-')!==0)return null;
   try{var c=JSON.parse(decodeURIComponent(escape(atob(t.slice(4))))); return (c&&c.fb&&c.fb.apiKey&&c.email)?c:null;}catch(e){return null;}
 }
-function rulesMain(em){return "rules_version = '2';\nservice cloud.firestore {\n  match /databases/{database}/documents {\n    match /{document=**} {\n      allow read, write: if request.auth != null\n        && request.auth.token.email == '"+em+"';\n    }\n  }\n}";}
-function rulesPub(em){return "rules_version = '2';\nservice cloud.firestore {\n  match /databases/{database}/documents {\n    match /pub/{doc} {\n      allow read: if true;\n      allow write: if request.auth != null && request.auth.token.email == '"+em+"';\n    }\n  }\n}";}
+function rulesMain(em){return "rules_version = '2';\nservice cloud.firestore {\n  match /databases/{database}/documents {\n    match /{document=**} {\n      allow read, write: if request.auth != null\n        && request.auth.token.email == '"+em+"'\n        && request.auth.token.email_verified == true;\n    }\n  }\n}";}
+function rulesPub(em){return "rules_version = '2';\nservice cloud.firestore {\n  match /databases/{database}/documents {\n    match /pub/{doc} {\n      allow read: if true;\n      allow write: if request.auth != null && request.auth.token.email == '"+em+"'\n        && request.auth.token.email_verified == true;\n    }\n  }\n}";}
 function rulesHelp(em){return "rules_version = '2';\nservice cloud.firestore {\n  match /databases/{database}/documents {\n"+
-  "    function isOwner() {\n      return request.auth != null && request.auth.token.email == '"+em+"';\n    }\n"+
+  "    function isOwner() {\n      return request.auth != null && request.auth.token.email == '"+em+"'\n        && request.auth.token.email_verified == true;\n    }\n"+
   "    match /pub/{doc} {\n      allow read: if true;\n      allow write: if isOwner();\n    }\n"+
   "    match /help/{id} {\n      allow read: if isOwner() || (request.auth != null && resource.data.uid == request.auth.uid);\n"+
-  "      allow create: if isOwner() || (request.auth != null\n        && request.resource.data.uid == request.auth.uid\n        && request.resource.data.email == request.auth.token.email\n        && request.resource.data.from == 't'\n"+
+  "      allow create: if isOwner() || (request.auth != null\n        && request.auth.token.email_verified == true\n        && request.resource.data.uid == request.auth.uid\n        && request.resource.data.email == request.auth.token.email\n        && request.resource.data.from == 't'\n"+
   "        && request.resource.data.keys().hasOnly(['uid','email','name','school','cat','text','at','from','v','dev','hasImg'])\n        && request.resource.data.text is string && request.resource.data.text.size() <= 4000);\n"+
   "      allow update, delete: if isOwner();\n    }\n"+
   "    match /helpimg/{id} {\n      allow read: if isOwner() || (request.auth != null && resource.data.uid == request.auth.uid);\n"+
