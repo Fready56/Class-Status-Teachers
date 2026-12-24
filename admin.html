@@ -794,7 +794,7 @@ function derive(id,cd,nn,v,it,salt){
   });
 }
 getJ('manifest','student-data.json')
-.then(function(d){data=d;idle();if(d.sch){var iq=document.querySelectorAll('.inst');for(var ii=0;ii<iq.length;ii++)iq[ii].textContent=d.sch;}var ue=$('upd'); if(ue&&d.at)ue.textContent='Last updated '+new Date(d.at).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});})
+.then(function(d){data=d;idle();if(d.sch){var iq=document.querySelectorAll('.inst');for(var ii=0;ii<iq.length;ii++)iq[ii].textContent=d.sch;}if(Number(d.n)===0){data=null;$('go').disabled=true;$('go').textContent='Not available yet';fail('Your instructor has not published this semester\'s records yet. Check again later.');}var ue=$('upd'); if(ue&&d.at)ue.textContent='Last updated '+new Date(d.at).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});})
 .catch(function(){$('go').textContent='Unavailable';fail(window.__nolink?'This link is not complete. Ask your teacher for the full lookup link.':'Could not load the points data. Please try again later.');});
 var PN={p:'Prelim',m:'Midterm',s:'Semi-final',f:'Final'}, CN=[['q','Quizzes','Q'],['a','Activities','A'],['o','Class participation','O'],['j','Projects','P']];
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e;}
@@ -1177,7 +1177,7 @@ var grpLast={totalsg:'totals',setup:'roster',care:'fix'};
 function grpOf(t){for(var g in GROUPS){if(GROUPS[g].some(function(x){return x[0]===t;}))return g;} return null;}
 var blk='', pv=null, tq='';
 var loaded={roster:false,awards:false,config:false,imp:false}, slow=false, ready=false;
-var APP_VER='2026-12-24 v51', PST={ok:null,err:'',keep:null}, NOCOPY=false, UPD=null;
+var APP_VER='2026-12-24 v52', PST={ok:null,err:'',keep:null}, NOCOPY=false, UPD=null;
 var draft={rjoin:'',roster:'',rblk:null,link:null,form:null,csv:'',period:'',subj:undefined};
 var busy=false, usedraft='', useBusy=false, lastAw={};
 
@@ -2601,24 +2601,63 @@ function delAll(n){
     return p;
   });
 }
+/* Closing a semester: a full copy is saved first, then last semester's records are cleared.
+   Each step is remembered in the settings (config.closing), so a close that stops halfway
+   (page closed, connection lost) is finished by tapping Continue, on any device. */
+var TC={step:'',err:''};
+function delAllSafe(n){return delAll(n).catch(function(e){if(e&&e.code==='permission-denied'&&/^(scans|awd|scantrash|importprev|scoresprev|lkcache)$/.test(n))return; throw e;});}
+function snapWait(){return new Promise(function(res,rej){var t0=Date.now(); (function w(){if(!snapBusy)return res(); if(Date.now()-t0>120000)return rej(new Error('busy')); setTimeout(w,500);})();});}
 function termClose(){
   var cur=periodName()||'Untitled semester', nxt=String(draft.period||'').trim();
   if(!nxt){toast('Type a name for the new semester first');return;}
-  if(!db||termBusy)return; termBusy=true; render();
-  toast('Saving "'+cur+'"\u2026 keep this page open');
-  snapTake(cur,'period').then(function(){
-    var p=Promise.resolve();
-    Object.keys(XT.rp||{}).forEach(function(id){if(ROSRAW&&ROSRAW[id])p=p.then(function(){return db.doc('roster/'+id).set(Object.assign({},ROSRAW[id],XT.rp[id]));});});
-    ['awards','awd','imports','scores','scans','scansd','attday','attsum','att2','gbi','gbs','gbr','enrol'].forEach(function(n){p=p.then(function(){return delAll(n);});});
-    return p;
+  if(!db||termBusy)return;
+  if(navigator.onLine===false){toast('Closing a semester needs an internet connection.');return;}
+  cfgSet({closing:{from:cur,to:nxt,keep:draft.keepList?1:0,at:Date.now(),snap:0}}).catch(function(){});
+  termRun();
+}
+function termRun(){
+  var c=config.closing; if(!c||!c.from||termBusy)return;
+  if(navigator.onLine===false){toast('Closing a semester needs an internet connection.');return;}
+  termBusy=true; TC={step:'',err:''}; render();
+  var say=function(t){TC.step=t; var e=$('#tcprog'); if(e)e.innerHTML=tcHtml();};
+  var L=['awards','awd','imports','scores','scans','scansd','attday','attsum','att2','gbi','gbs','gbr','enrol','scantrash','importprev','scoresprev'].concat(c.keep?[]:['roster','lkcache']);
+  var p=Promise.resolve();
+  if(!c.snap)p=p.then(function(){say('1. Saving a full copy of \u201c'+c.from+'\u201d\u2026'); return snapWait().then(function(){return snapTake(c.from,'period');});})
+    .then(function(){c=Object.assign({},c,{snap:Date.now()}); return cfgSet({closing:c});});
+  if(c.keep)p=p.then(function(){var q=Promise.resolve(); Object.keys(XT.rp||{}).forEach(function(id){if(ROSRAW&&ROSRAW[id])q=q.then(function(){return db.doc('roster/'+id).set(Object.assign({},ROSRAW[id],XT.rp[id]));});}); return q;});
+  L.forEach(function(n,i){p=p.then(function(){say('2. Clearing last semester\u2019s records ('+(i+1)+' of '+L.length+')\u2026'); return delAllSafe(n);});});
+  p.then(function(){
+    say('3. Starting \u201c'+c.to+'\u201d\u2026');
+    var ri=recRI(), ci0={}, sv0={}; Object.keys(config.ci||{}).forEach(function(k){ci0[k]=null;}); Object.keys(config.sv||{}).forEach(function(k){sv0[k]=0;});
+    var o={period:c.to,pub:0,snapAt:Date.now(),terms:{p:0,m:0,s:0,f:0},ci:ci0,sv:sv0,kstop:0,lkold:1,closing:null,
+      ri:{ins:ri.ins||'',dep:ri.dep||'',head:ri.head||'',reg:ri.reg||'',sem:'',ay:''}};
+    if(!c.keep){var sb={}; Object.keys(config.sblk||{}).forEach(function(k){sb[k]=[];}); o.sblk=sb;}
+    return cfgSet(o);
   }).then(function(){
-    return cfgSet({period:nxt,pub:0,snapAt:Date.now(),terms:{p:0,m:0,s:0,f:0}});
-  }).then(function(){
-    draft.period=''; tab='terms'; curT=null; gbOpen=null;
-    logEv('settings','Closed the semester "'+cur+'" and started "'+nxt+'"');
-    toast('"'+cur+'" saved. "'+nxt+'" started with your class list kept.');
-  }).catch(function(e){toast('Could not close the semester ('+((e&&e.code)||'error')+')');})
-   .then(function(){termBusy=false;render();});
+    draft.period=''; draft.keepList=false; tab='terms'; curT=null; gbOpen=null; recDraft={}; TC={step:'',err:''};
+    logEv('settings','Closed the semester \u201c'+c.from+'\u201d and started \u201c'+c.to+'\u201d'+(c.keep?' with the class list kept':' with an empty class list'));
+    toast('\u201c'+c.from+'\u201d saved and closed. \u201c'+c.to+'\u201d has started.');
+    if(pubApp)return lkClear(true);
+  }).catch(function(e){
+    var m=(e&&e.message)||'', k=(e&&e.code)||'';
+    TC.err=m==='partial'?'Some records could not be read from the server. Check the connection.':m==='busy'?'An automatic copy is still being saved. Wait a minute.':k==='permission-denied'?'Your Firebase rules refused a delete.':'It stopped ('+(k||m||'error')+').';
+  }).then(function(){termBusy=false; render();});
+}
+function tcHtml(){
+  var c=config.closing;
+  if(termBusy)return '<div class="note" style="margin-top:10px"><b>Closing \u201c'+esc((c&&c.from)||'')+'\u201d. Keep this page open.</b><div style="margin-top:4px">'+esc(TC.step||'Starting\u2026')+'</div></div>';
+  if(c&&c.from)return '<div class="note" style="margin-top:10px;border-left-color:var(--bad)"><b>Closing \u201c'+esc(c.from)+'\u201d is not finished.</b> '+(TC.err?esc(TC.err)+' ':'It stopped before the end, for example because the page was closed. ')+(c.snap?'The full copy is already saved. ':'')+'Tap Continue to finish; nothing is done twice.<div class="flex" style="margin-top:8px"><button class="btn" id="tcgo">Continue closing</button></div></div>';
+  return '';
+}
+/* what students see: an empty, dated lookup, so last semester's records are no longer shown */
+function lkClear(quiet){
+  return pubAuth().then(function(){return pubWrite({ns:0,shards:[]},'',Date.now(),true);}).then(function(){return cfgSet({lkold:0});})
+    .then(function(){if(!quiet)toast('Done. Students no longer see last semester\u2019s records.'); render();})
+    .catch(function(e){if(!quiet)toast('Could not clear the lookup ('+((e&&(e.code||e.message))||'error')+')');});
+}
+function lkOldNote(){
+  if(!config.lkold||!pubReady())return '';
+  return '<div class="note" style="margin-top:10px"><b>Students still see last semester\u2019s records on the lookup page.</b> Clear them now, or publish this semester when your class list is ready. <div class="flex" style="margin-top:8px"><button class="btn ghost" id="lkclr">Clear the lookup now</button></div></div>';
 }
 function viewTerm(){
   var cur=periodName(), n=(draft.pname!==undefined)?draft.pname:cur;
@@ -2628,9 +2667,11 @@ function viewTerm(){
     ' Name it so your saved copies and exports say which semester they belong to.</p>'+
     '<label for="pnm">Name of the semester</label><input type="text" id="pnm" placeholder="2026-2027, 1st Semester" value="'+esc(n||'')+'" autocomplete="off">'+
     '<div class="flex" style="margin-top:10px"><button class="btn ghost" id="psave">Save the name</button></div>';
-  h+='<div class="note" style="margin-top:14px"><b>Closing the semester</b> keeps a full copy of it here, then clears stamps, imports, scores, roll calls and scans so you can start fresh. Your class list, codes and settings stay; the term dates are cleared for you to set again. Download a backup file first as well.'+
+  h+=tcHtml()+lkOldNote();
+  if(!(config.closing&&config.closing.from))h+='<div class="note" style="margin-top:14px"><b>Closing the semester</b> first saves a full copy of it below, then clears last semester\u2019s stamps, imports, scores, roll calls, scans, follow-up notes, class details and schedules, term dates, and the grades shown to students. Kept: your signatures, the official class record file, your settings and the students\u2019 codes. Download a backup file first as well.'+
+    '<label style="display:flex;gap:8px;align-items:flex-start;margin:10px 0 0;font-weight:400"><input type="checkbox" id="tkeep"'+(draft.keepList?' checked':'')+' style="margin-top:3px"><span>Keep the class list (the same students continue). Unticked, the new semester starts with an empty class list: import the new grade sheets in Setup \u2192 Class list. Last semester\u2019s students stay in its saved copy.</span></label>'+
     '<label for="pnew" style="margin-top:8px">Name of the new semester</label><input type="text" id="pnew" placeholder="2026-2027, 2nd Semester" value="'+esc(draft.period||'')+'" autocomplete="off">'+
-    '<div class="flex" style="margin-top:8px"><button class="btn '+(armed==='tclose'?'danger':'ghost')+'" id="tclose"'+((db&&!termBusy)?'':' disabled')+'>'+(armed==='tclose'?'Sure? Close '+esc(cur||'this semester'):'Close this semester and start a new one')+'</button></div></div>';
+    '<div class="flex" style="margin-top:8px"><button class="btn '+(armed==='tclose'?'danger':'ghost')+'" id="tclose"'+((db&&!termBusy)?'':' disabled')+'>'+(armed==='tclose'?'Sure? Close '+esc(cur||'this semester')+(draft.keepList?'':' and empty the class list'):'Close this semester and start a new one')+'</button></div></div>';
   var used=SNAP.reduce(function(p,m){return p+(m.bytes||0);},0);
   if(periods.length)h+='<div class="mute" style="margin-top:14px">Semesters you have closed \u00b7 all saved copies use '+snapSize(used)+' of the 1 GB your free Firebase plan allows</div>'+periods.map(function(m){
     return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--line)"><span><b>'+esc(m.label||'Semester')+'</b><div class="mute">'+esc(fmt(m.ts))+' \u00b7 '+m.nr+' students \u00b7 '+snapSize(m.bytes)+'</div></span><span class="flex"><button class="btn ghost" style="padding:4px 10px" data-snr="'+esc(m.id)+'">Open</button><button class="btn ghost" style="padding:4px 10px" data-snd="'+esc(m.id)+'">'+(armed===('snd'+m.id)?'Sure?':'Delete')+'</button></span></div>';
@@ -6337,6 +6378,7 @@ function render0(app){
     (g?'<div class="subtabs">'+GROUPS[g].map(function(x){return '<button class="stab'+(tab===x[0]?' on':'')+'" data-tab="'+x[0]+'">'+x[1]+(x[0]==='help'&&helpBadge()?' <span class="hbadge">'+helpBadge()+'</span>':'')+'</button>';}).join('')+'</div>':'');
   if(!(tab==='roll'&&rc)){if(tab!=='home')html+=bkBanner(); html+=lpBanner(); if(tab!=='totals'&&tab!=='home')html+=pubBanner();}
   if(tab==='home')html+=helpBanner();
+  if(tab==='home'&&config.closing&&config.closing.from&&!termBusy)html+='<div class="note" style="margin-top:10px;border-left-color:var(--bad)"><b>Closing \u201c'+esc(config.closing.from)+'\u201d is not finished.</b> <button class="btn ghost" style="padding:3px 10px" data-tab="terms">Finish it in Setup \u2192 Terms</button></div>';
   if(db&&loaded.config)lpCheck();
   html=html.replace('<div class="subtabs">',updBanner()+'<div class="subtabs">'); if(!g)html+=updBanner();
   if(db&&!loaded.roster&&tab!=='@care'&&tab!=='backup'&&tab!=='log'&&tab!=='fix'&&tab!=='help'){app.innerHTML=NAV+'<div class="pg">'+html+noCopyCard()+'</div>'; bind(); return;}
@@ -6432,6 +6474,9 @@ function bind(){
   var psv=$('#psave'); if(psv)psv.onclick=function(){var v=(draft.pname!==undefined?draft.pname:(pnm?pnm.value:'')); saveConfig({period:String(v||'').trim()});};
   var pnew=$('#pnew'); if(pnew)pnew.oninput=function(){draft.period=pnew.value;};
   var tcl=$('#tclose'); if(tcl)tcl.onclick=function(){confirmThen('tclose',termClose);};
+  var tkp=$('#tkeep'); if(tkp)tkp.onchange=function(){draft.keepList=tkp.checked; armed=null; render();};
+  var tcg=$('#tcgo'); if(tcg)tcg.onclick=termRun;
+  var lkc2=$('#lkclr'); if(lkc2)lkc2.onclick=function(){lkClear(false);};
   var abk=$('#abk'); if(abk)abk.onchange=function(){saveConfig({abk:abk.checked?1:0});};
   var abkd=$('#abkd'); if(abkd)abkd.onchange=function(){saveConfig({abkd:Math.max(1,Number(abkd.value)||1)});};
   var abkp=$('#abkeep'); if(abkp)abkp.onchange=function(){saveConfig({abkeep:Math.max(1,Number(abkp.value)||7)});};
