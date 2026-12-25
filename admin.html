@@ -408,6 +408,8 @@ h2{font:600 18px/1.3 var(--serif);border-bottom:1px solid var(--line)}
 .rzt2 td.rzctl{text-align:center;white-space:nowrap;width:76px}.rzpm{width:30px;height:30px;border-radius:50%;border:1px solid var(--line,#ccd);background:var(--card,#fff);font:600 17px/1 inherit;cursor:pointer;margin:0 2px;color:var(--acc)}
 .rzpm:disabled{opacity:.3;cursor:default}.rzlock{opacity:.55;font-size:13px}.rzdet td{font-size:12.5px;color:var(--acc);padding-top:0!important;text-align:right;border-top:0!important}.rzt2 .sub{white-space:nowrap}.rzpm{width:28px!important;height:28px!important}
 @media (max-width:480px){.rzf2{grid-template-columns:1fr}}
+.cpopt{display:flex;flex-direction:column;align-items:flex-start;text-align:left;width:100%;margin:0 0 6px;padding:10px 12px}.cpopt .mute{font-weight:400;font-size:13px}
+.cpall summary{cursor:pointer;color:var(--acc);font-weight:600;margin:8px 0 4px}.cprow{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid var(--line,#e3e6ea);font-size:14px}.cprow>span:last-child{text-align:right}
 .rzput summary{cursor:pointer;color:var(--acc);font-weight:600;margin:10px 0 4px}.rzput{margin-top:12px}.sbm{font-size:11px;font-weight:600;color:#8a5a00;background:#fff3d6;border-radius:6px;padding:1px 5px;margin-left:4px;white-space:nowrap}
 .lklink{margin:12px 0 4px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--tint)}.lklink label{display:block;font-weight:600;margin:0 0 6px}.lklink input{width:100%;box-sizing:border-box;font-size:13px}
 .rulesbox{white-space:pre-wrap;font-size:12px;line-height:1.45;background:var(--tint);border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0 0;overflow-x:auto;max-height:300px}
@@ -1240,7 +1242,7 @@ var grpLast={totalsg:'totals',setup:'roster',care:'fix'};
 function grpOf(t){for(var g in GROUPS){if(GROUPS[g].some(function(x){return x[0]===t;}))return g;} return null;}
 var blk='', pv=null, tq='';
 var loaded={roster:false,awards:false,config:false,imp:false}, slow=false, ready=false;
-var APP_VER='2026-12-25 v61', PST={ok:null,err:'',keep:null}, NOCOPY=false, UPD=null;
+var APP_VER='2026-12-25 v62', PST={ok:null,err:'',keep:null}, NOCOPY=false, UPD=null;
 var draft={rjoin:'',roster:'',rblk:null,link:null,form:null,csv:'',period:'',subj:undefined};
 var busy=false, usedraft='', useBusy=false, lastAw={};
 
@@ -6126,7 +6128,7 @@ function viewScores(){
   if(gbForm)return h+gbFormHtml(b,t);
   if(db&&!GB.il)return h+'<div class="card"><div class="empty">Loading…</div></div>';
   var mem=gbMembers(b);
-  gbCats().forEach(function(c){
+  gbCats().filter(function(c){return c[0]!=='o';}).forEach(function(c){
     var its=gbItems(b,t,c[0]), full=its.length>=c[3];
     h+='<div class="card"><h2>'+c[1]+'<span class="cnt">'+its.length+' of '+c[3]+'</span></h2>';
     if(!its.length)h+='<p class="mute" style="margin:0">None for '+TN[t]+' yet.</p>';
@@ -6135,8 +6137,39 @@ function viewScores(){
         '<div class="tot">'+st.n+'/'+mi.length+'<div class="sub">'+(st.n?Math.round(st.avg/it.mx*100)+'% average':'not scored')+'</div></div></div>';}).join('');
     h+='<div class="flex" style="margin-top:8px"><button class="btn ghost" data-gba="'+c[0]+'"'+(full||!db?' disabled':'')+'>Add '+(c[0]==='e'?'the':(c[0]==='a'?'an':'a'))+' '+GB_ONE[c[0]]+'</button>'+(full?'<span class="mute">'+(c[3]===1?'The class record has one exam column per term.':'All '+c[3]+' columns of the class record are used.')+'</span>':'')+'</div></div>';
   });
-  h+='<div class="card"><h2>Filled in for you</h2><p class="mute" style="margin:0">'+(cpSrc()==='m'?'Attendance comes from your roll call, counted in the term its date falls in. Class participation is the participation scores above.':'Class participation comes from your '+(cpSrc()==='t'?'tally in Roll call':'scans'+(stampsOn()?' and stamps':''))+', and attendance from your roll call. Each is counted in the term its date falls in, so there is nothing to type for them.')+' To change where class participation comes from, open Setup → Cards &amp; lookup.</p></div>';
+  h+=cpSection(b,t)+attLine(b,t);
+  if(0)h+='<div class="card"><h2>Filled in for you</h2><p class="mute" style="margin:0">'+(cpSrc()==='m'?'Attendance comes from your roll call, counted in the term its date falls in. Class participation is the participation scores above.':'Class participation comes from your '+(cpSrc()==='t'?'tally in Roll call':'scans'+(stampsOn()?' and stamps':''))+', and attendance from your roll call. Each is counted in the term its date falls in, so there is nothing to type for them.')+' To change where class participation comes from, open Setup → Cards &amp; lookup.</p></div>';
   return h+'<div class="card"><h2>Class record and grade sheet</h2><p class="mute" style="margin:0 0 10px">The full TMC E-Class Record and the printable grade sheet are made in Totals \u2192 Records.</p><button class="btn ghost" id="gorecs">Open Records</button></div>'+seedCard();
+}
+/* class participation for one block and term, however it is recorded; it shows what the grade already uses, and stores nothing itself */
+function cpSection(b,t){
+  var src=cpSrc(), mem=gbMembers(b).filter(function(s){return !s.dr;}), sj=sjCur();
+  var cio=gbList().filter(function(it){return it.ci==='o'&&it.t===t&&it.sj===sj&&itFor(it,b);}), rp=cio.some(function(it){return it.rp;});
+  var own={s:'days with a card scan, out of the class days',t:'days ticked \u2713 in Roll call, out of the class days',m:'the participation sheets below'}[src];
+  var counted=cio.length?(rp?'the class record total'+(src==='m'?'; the participation sheets here are not added':'; '+(src==='t'?'Roll call \u2713 days':'scanned days')+' in the '+TN[t]+' are not added'):own+', plus the class record total'):own;
+  var h='<div class="card" id="cpsec"><h2>Class participation<span class="cnt">10% of the grade</span></h2><p style="margin:0 0 8px">Counted for the '+TN[t]+': '+counted+'.</p>';
+  if(src==='m'){var its=gbItems(b,t,'o'), full=its.length>=GB_O[3];
+    if(!its.length)h+='<p class="mute" style="margin:0">No participation sheets for '+TN[t]+' yet.</p>';
+    h+=its.map(function(it){var mi=gbMembers(b,it,true), st=gbStats(it,mi);
+      return '<div class="row clk" data-gbo="'+esc(it.id)+'"><div class="nm">'+esc(it.n)+'<div class="sub">'+(it.day?esc(dayStr(it.day)):'No date')+' \u00b7 out of '+it.mx+'</div></div><div class="tot">'+st.n+'/'+mi.length+'<div class="sub">'+(st.n?Math.round(st.avg/it.mx*100)+'% average':'not scored')+'</div></div></div>';}).join('');
+    h+='<div class="flex" style="margin:8px 0"><button class="btn ghost" data-gba="o"'+(full||!db?' disabled':'')+'>Add a participation sheet</button></div>';}
+  cio.forEach(function(it){var mi=gbMembers(b,it,true), st=gbStats(it,mi);
+    h+='<div class="row clk" data-gbo="'+esc(it.id)+'"><div class="nm">From the class record<div class="sub">'+(rp?'used in place':'added')+' \u00b7 out of '+it.mx+' \u00b7 tap to change a total</div></div><div class="tot">'+st.n+'/'+mi.length+'<div class="sub">'+(st.n?r2(st.avg)+' average':'none')+'</div></div></div>';});
+  if(src!=='m'&&!(cio.length&&rp))h+='<p class="mute" style="margin:6px 0">'+(src==='t'?'Record more in Roll call: tap \u2713 next to a student who took part.':'Scan cards in the Scan tab. To add or take away a day, tap the student in Totals and open Class participation.')+'</p>';
+  if(mem.length){var rows=mem.map(function(s){var c=gradeOf(s,t).c.o||{}, bits=[];
+      if(c.ci)bits.push('class record '+c.ci.g+'/'+c.ci.m);
+      if(c.days!==null&&c.days!==undefined&&c.cd>0)bits.push(c.days+' of '+c.cd+' days');
+      if(c.pts!==null&&c.pts!==undefined&&c.pm>0)bits.push(c.pts+' of '+c.pm+' points');
+      return '<div class="cprow"><span>'+esc(s.name)+'</span><span><b>'+(c.max>0?r2(c.got)+'/'+r2(c.max):'\u2013')+'</b>'+(bits.length>1?'<span class="mute"> '+esc(bits.join(' + '))+'</span>':'')+'</span></div>';}).join('');
+    h+='<details class="cpall"><summary>Each student ('+mem.length+')</summary>'+rows+'</details>';}
+  h+='<p class="mute" style="margin:8px 0 0;font-size:13px">How participation is recorded is set in Setup \u2192 Cards & lookup.</p></div>';
+  return h;
+}
+/* attendance: always from Roll call (plus any class record total), changed only there */
+function attLine(b,t){
+  var mem=gbMembers(b).filter(function(s){return !s.dr;}); if(!mem.length)return '';
+  var g=0,m=0,ci=0,rp=false; mem.forEach(function(s){var c=gradeOf(s,t).c.at||{}; g+=c.got||0; m+=c.max||0; if(c.ci){ci++; if(c.ci.rp)rp=true;}});
+  return '<div class="card"><h2>Attendance<span class="cnt">10% of the grade</span></h2><p style="margin:0">'+(m>0?'Class average '+Math.round(g/m*100)+'% for the '+TN[t]+'.':'No attendance for the '+TN[t]+' yet.')+' '+(ci?(rp?'The class record total is used for this term.':'Roll call days plus the class record total.'):'From Roll call.')+'</p><p class="mute" style="margin:4px 0 0;font-size:13px">Changed only in Roll call, so the roll call and the grade always agree.</p></div>';
 }
 function gbFormHtml(b,t){
   var f=gbForm, ed=f.id?GB.items[f.id]:null, multi=blocks().length>1, eb=ed&&ed.b&&ed.b.length>1?ed.b:null;
@@ -6848,12 +6881,19 @@ function noCopyCard(){
     '<p>'+why+'</p><p>Your records are safe in your account. Connect to the internet and keep this page open for a moment: it downloads your class and from then on opens without signal.</p>'+
     '<p class="mute" style="margin-bottom:0">Do not add your class list again here; it is already saved.</p></div>';
 }
+function cpAskCard(){
+  if(config.cpAsked||config.cpSrc||config.scOff!==undefined)return '';
+  return '<div class="hc" id="cpask"><div class="hhead"><h2>How do you record class participation?</h2></div><p class="mute" style="margin:0 0 8px">Pick one. The app shows only what you use. You can change it any time in Setup \u2192 Cards & lookup.</p>'+
+    [['s','I scan students\' ID cards','Each scan counts the day; attendance can be scanned too'],['t','I tick \u2713 in Roll call','No cards; attendance and participation are both in Roll call'],['m','I give recitation scores','Typed in Scores, like a quiz; attendance in Roll call']].map(function(o){
+      return '<button class="btn ghost cpopt" data-cpask="'+o[0]+'"><b>'+o[1]+'</b><span class="mute">'+o[2]+'</span></button>';}).join('')+
+    '<button class="btn ghost" style="margin-top:4px" data-cpask="later">Decide later</button></div>';
+}
 function viewHome(){
   var st=students();
   if(!loaded.config||!loaded.roster)return '<div class="hc"><p class="mute" style="margin:0">Loading today\u2026</p></div>';
   if(!st.length)return '<div class="hgrid"><div class="hc wide"><div class="hhead"><h2>Start here</h2></div><p style="margin:0 0 12px">Add your class list first: upload your grade sheet files, or type the names. Everything else (roll call, stamps, scores) works from it.</p><button class="btn" data-tab="roster">Add class list</button></div></div>';
   if(!loaded.config||!loaded.roster)return '<div class="hc"><p class="mute" style="margin:0">Loading today\u2026</p></div>';
-  return '<div class="hcols"><div class="hcl">'+hmToday()+hmAttention()+'</div><div class="hcr">'+hmBoard()+'</div></div>';
+  return '<div class="hcols"><div class="hcl">'+cpAskCard()+hmToday()+hmAttention()+'</div><div class="hcr">'+hmBoard()+'</div></div>';
 }
 
 function render(){
@@ -7123,6 +7163,9 @@ function bindScores(app){
   var gbb=$('#gbb'); if(gbb)gbb.onchange=function(){gbLogFlush(); gbBlk=gbb.value; gbBad={}; gbPaste=''; render();};
   Array.prototype.forEach.call(app.querySelectorAll('[data-gbt]'),function(b){b.onclick=function(){gbLogFlush(); gbT=b.getAttribute('data-gbt'); gbOpen=null; gbForm=null; gbBad={}; render();};});
   Array.prototype.forEach.call(app.querySelectorAll('[data-gbo]'),function(b){b.onclick=function(){gbOpen=b.getAttribute('data-gbo'); gbBad={}; gbPaste=''; armed=null; render(); window.scrollTo(0,0);};});
+  Array.prototype.forEach.call(app.querySelectorAll('[data-cpask]'),function(b){b.onclick=function(){var v=b.getAttribute('data-cpask');
+    if(v==='later'){saveConfig({cpAsked:true}); render(); return;}
+    saveConfig({cpAsked:true,cpSrc:v,scOff:v!=='s'}); logEv('settings','Class participation recorded by '+({s:'card scans',t:'a tally in Roll call',m:'recitation scores'})[v]); fresh(); render(); toast('Saved. Change it in Setup \u2192 Cards & lookup');};});
   Array.prototype.forEach.call(app.querySelectorAll('[data-gba]'),function(b){b.onclick=function(){gbNewForm(b.getAttribute('data-gba')); render(); window.scrollTo(0,0);};});
   var gfn=$('#gfn'); if(gfn)gfn.oninput=function(){if(gbForm)gbForm.n=gfn.value;};
   var gfm=$('#gfm'); if(gfm)gfm.oninput=function(){if(gbForm)gbForm.mx=gfm.value;};
