@@ -402,7 +402,7 @@ h2{font:600 18px/1.3 var(--serif);border-bottom:1px solid var(--line)}
 .hwq{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}.hwq .bdseg{margin-top:6px}
 .gbsame{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
 .rzw{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}.rzwr{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0;border-top:1px dashed var(--line)}.rzwr span{overflow-wrap:anywhere}
-.rzput{margin-top:12px}.sbm{font-size:11px;font-weight:600;color:#8a5a00;background:#fff3d6;border-radius:6px;padding:1px 5px;margin-left:4px;white-space:nowrap}
+.rzput summary{cursor:pointer;color:var(--acc);font-weight:600;margin:10px 0 4px}.rzput{margin-top:12px}.sbm{font-size:11px;font-weight:600;color:#8a5a00;background:#fff3d6;border-radius:6px;padding:1px 5px;margin-left:4px;white-space:nowrap}
 .lklink{margin:12px 0 4px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--tint)}.lklink label{display:block;font-weight:600;margin:0 0 6px}.lklink input{width:100%;box-sizing:border-box;font-size:13px}
 .rulesbox{white-space:pre-wrap;font-size:12px;line-height:1.45;background:var(--tint);border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0 0;overflow-x:auto;max-height:300px}
 .sucard label{display:block;font-weight:600;font-size:14px;margin:0 0 5px}
@@ -1216,7 +1216,7 @@ function viewScanTab(){
   return (stampsOn()?'<div class="card"><h2>Give stamps</h2><p class="mute" style="margin-top:0">Pick 1 to 5 points, then scan each student\'s card. The points stay picked until you change them. Scanning the same card again within a minute asks before giving another stamp, and every stamp has an Undo.</p>'+
     '<p class="mute" style="margin:0">Stamps and class participation are kept apart: a stamp never counts as taking part, and a participation scan never gives a stamp.</p>'+
     '<div class="flex" style="margin-top:6px"><button class="btn" id="stopen">Open stamp scanner</button></div></div>':'')+
-    '<div class="card"><h2>'+(scUse()==='a'?'Scan attendance':scUse()==='b'?'Scan participation and attendance':'Scan participation')+'</h2>'+(scUse()!=='p'?'<p class="mute" style="margin-top:0">Each scan marks the student present in today\'s roll call for their block, or late once '+scLateMin()+' minutes have passed since the class start'+(scUse()==='b'?', and counts class participation too':'')+'. Change this in Setup \u2192 Cards & lookup.</p>':'')+'<p class="mute" style="margin-top:0">Camera scans each student card and counts that student as taking part today. One scan per student per day; scanning twice does nothing. This is class participation, not your roll call, and no stamps are given here.</p>'+
+    (!scanOn()?'':'<div class="card"><h2>'+(scUse()==='a'?'Scan attendance':scUse()==='b'?'Scan participation and attendance':'Scan participation')+'</h2>'+(scUse()!=='p'?'<p class="mute" style="margin-top:0">Each scan marks the student present in today\'s roll call for their block, or late once '+scLateMin()+' minutes have passed since the class start'+(scUse()==='b'?', and counts class participation too':'')+'. Change this in Setup \u2192 Cards & lookup.</p>':'')+'<p class="mute" style="margin-top:0">Camera scans each student card and counts that student as taking part today. One scan per student per day; scanning twice does nothing. This is class participation, not your roll call, and no stamps are given here.</p>'+
     '<div class="flex"><button class="btn" id="scopen">Open scanner</button></div>'+scAttFinish()+
     '<p class="mute">Today: <b>'+todayN+'</b> scanned. All time from this scanner: '+tot+'.'+(scanPending?' <b>Some scans are waiting to sync.</b>':'')+'</p>'+
     (tot?(ask
@@ -1224,7 +1224,7 @@ function viewScanTab(){
       : '<div class="flex" style="margin-top:12px;gap:8px;flex-wrap:wrap">'+
         (todayN?'<button class="btn ghost" id="scclt">Delete today\'s scans ('+todayN+')</button>':'')+'</div>')+
       '<p class="mute" style="margin:6px 0 0">For test scans. You will be asked to confirm; there is no time limit. This does not touch your imported class record.</p>':'')+
-    trashHtml()+'<div class="note"><b id="scnet">'+scNetText()+'</b> Scans save on this phone and upload by themselves when the connection returns. To reload the page without signal, open it online at least twice first so it can save itself on this device.</div></div>';
+    trashHtml()+'<div class="note"><b id="scnet">'+scNetText()+'</b> Scans save on this phone and upload by themselves when the connection returns. To reload the page without signal, open it online at least twice first so it can save itself on this device.</div></div>');
 }
 
 var tab='home', sid=null, q='', expanded=null, armed=null, scAsk=null;
@@ -1234,7 +1234,7 @@ var grpLast={totalsg:'totals',setup:'roster',care:'fix'};
 function grpOf(t){for(var g in GROUPS){if(GROUPS[g].some(function(x){return x[0]===t;}))return g;} return null;}
 var blk='', pv=null, tq='';
 var loaded={roster:false,awards:false,config:false,imp:false}, slow=false, ready=false;
-var APP_VER='2026-12-25 v58', PST={ok:null,err:'',keep:null}, NOCOPY=false, UPD=null;
+var APP_VER='2026-12-25 v59', PST={ok:null,err:'',keep:null}, NOCOPY=false, UPD=null;
 var draft={rjoin:'',roster:'',rblk:null,link:null,form:null,csv:'',period:'',subj:undefined};
 var busy=false, usedraft='', useBusy=false, lastAw={};
 
@@ -3330,6 +3330,7 @@ setInterval(function(){if(tab==='home'&&!rc&&document.visibilityState!=='hidden'
    config.scUse: what a card scan records: 'p' class participation (default), 'a' attendance, 'b' both.
    config.scLate: minutes after a class starts (from the schedule) when a scan counts as late. */
 function stampsOn(){return !config.stOff;}
+function scanOn(){return !config.scOff;}
 function scUse(){var u=config.scUse; return u==='a'||u==='b'?u:'p';}
 function scLateMin(){var n=Number(config.scLate); return n>=0&&config.scLate!==''&&config.scLate!=null?n:15;}
 function useCard(){
@@ -3337,10 +3338,12 @@ function useCard(){
   return '<div class="card"><h2>What you use this app for</h2>'+
     '<div class="usew"><div><b>Stamp points</b><div class="mute">Points students earn and can use, kept apart from the grade. Off hides the Award tab, the stamp scanner and points everywhere, including the lookup page. Nothing is deleted.</div></div>'+
       '<button class="tgl'+(on?' on':'')+'" id="usest" role="switch" aria-checked="'+on+'" aria-label="Stamp points"><span></span></button></div>'+(on?stValCard():'')+
-    '<div class="usew" style="display:block"><b>A card scan records</b><div class="mute" style="margin-bottom:6px">Used by the scanner in the Scan tab.</div>'+
+    '<div class="usew"><div><b>Card scanning</b><div class="mute">Scan students\' ID cards for class participation or attendance. Off: attendance is taken in Roll call only, and the scanner and Kobo import are hidden. Scans already made are kept, just not counted while it is off.</div></div>'+
+      '<button class="tgl'+(scanOn()?' on':'')+'" id="usesc" role="switch" aria-checked="'+scanOn()+'" aria-label="Card scanning"><span></span></button></div>'+
+    (!scanOn()?'':'<div class="usew" style="display:block"><b>A card scan records</b><div class="mute" style="margin-bottom:6px">Used by the scanner in the Scan tab.</div>'+
       [['p','Class participation'],['a','Attendance (present, or late after the start)'],['b','Both']].map(function(o){return '<label class="opt"><input type="radio" name="scuse" value="'+o[0]+'"'+(u===o[0]?' checked':'')+'>'+o[1]+'</label>';}).join('')+
       (u!=='p'?'<div class="flex" style="align-items:center;gap:8px;margin-top:6px"><label for="sclate" style="margin:0">Late after</label><input type="number" id="sclate" min="0" max="120" step="1" style="max-width:90px" value="'+scLateMin()+'"><span class="mute">minutes from the class start in Setup \u2192 Classes</span></div>':'')+
-    '</div>'+cpCard()+'</div>';
+    '</div>')+cpCard()+'</div>';
 }
 /* attendance by scan: present, or late once the scheduled start plus the late minutes has passed */
 function scAttMark(id,st,day,now){
@@ -3373,6 +3376,7 @@ function scAttRestAbsent(b){
 }
 function bindUse(app){
   var t=$('#usest'); if(t)t.onclick=function(){saveConfig({stOff:stampsOn()}); render();};
+  var t2=$('#usesc'); if(t2)t2.onclick=function(){var off=scanOn(); saveConfig({scOff:off}); logEv('settings','Card scanning turned '+(off?'off: roll call only':'on')); fresh(); render();};
   bindStVal(); bindCp();
   Array.prototype.forEach.call(app.querySelectorAll('input[name=scuse]'),function(r){r.onchange=function(){if(r.checked){saveConfig({scUse:r.value}); render();}};});
   var l=$('#sclate'); if(l)l.onchange=function(){var n=Math.round(Number(l.value)); if(n>=0&&n<=120)saveConfig({scLate:n});};
@@ -4339,14 +4343,14 @@ function bindIa(){
 /*P37*/
 /* ===================== where class participation comes from ===================== */
 /* s: card scans (active days / class days)   m: the teacher's own score per term (score sheets in Scores)   t: a tally kept in Roll call */
-function cpSrc(){var v=config.cpSrc; return v==='m'||v==='t'?v:'s';}
+function cpSrc(){var v=config.cpSrc; if(v==='m'||v==='t')return v; return scanOn()?'s':'t';}
 var GB_O=['o','Class participation','Participation',5];
 function gbCats(){return cpSrc()==='m'?GB_C.concat([GB_O]):GB_C;}
 function gbCatName(c,i){var x=GB_C.concat([GB_O]).filter(function(y){return y[0]===c;})[0]; return x?x[i]:c;}
 function cpCard(){
   var v=cpSrc(), warn=v==='s'&&scUse()==='a';
   return '<div class="usew" style="display:block" id="cpw"><b>Class participation is scored from</b><div class="mute" style="margin-bottom:6px">Class participation is 10% of every term grade.</div>'+
-    [['s','Card scans','active days \u00f7 class days'],['m','My own score per term','e.g. recitation out of 20; add it in Scores like a quiz'],['t','A tally I keep in Roll call','tap \u2713 next to a student who took part that day']].map(function(o){
+    [['s','Card scans','active days \u00f7 class days'],['m','My own score per term','e.g. recitation out of 20; add it in Scores like a quiz'],['t','A tally I keep in Roll call','tap \u2713 next to a student who took part that day']].filter(function(o){return o[0]!=='s'||scanOn();}).map(function(o){
       return '<label class="opt"><input type="radio" name="cpsrc" value="'+o[0]+'"'+(v===o[0]?' checked':'')+'><span>'+o[1]+'<span class="mute" style="display:block;font-size:13px">'+o[2]+'</span></span></label>';}).join('')+
     (warn?'<div class="note bad" style="margin-top:8px"><b>Scans record attendance only</b>, so card scans give no class participation and every student would score 0 for it. Choose <b>My own score per term</b> or <b>A tally I keep in Roll call</b>, or set scans to <b>Both</b>.</div>':'')+
   '</div>';
@@ -4586,8 +4590,8 @@ function rzBody(s){
   if(ax){var su=ax.h.reduce(function(p,e){return p+(Number(e.u)||0);},0);
     h+='<div class="note" style="margin:8px 0">'+esc(P.it.n)+(ax.f===null||ax.f===undefined?' was blank, set to <b>'+gbScore(P.it.id,s.id)+'</b>':' was raised: <b>'+r2(ax.f)+' + '+gbAddSum(ax)+'</b>')+(su?' using '+r2(su)+' stamp point'+(su===1?'':'s'):'')+' \u00b7 '+esc(fmt(ax.h[ax.h.length-1].at))+
       ' <button class="btn ghost" style="padding:4px 10px;margin-left:6px" data-rzundo="'+esc(P.it.id)+'|'+sid+'">'+(armed==='rzu'+P.it.id+s.id?'Tap again to undo':'Undo')+'</button></div>';}
-  var typ='<div class="rzput"><label for="rzv_'+sid+'">Or type a new score for '+esc(P.it.n)+' (out of '+P.it.mx+')</label><div class="flex" style="gap:8px"><input type="number" id="rzv_'+sid+'" min="0" max="'+P.it.mx+'" step="any" inputmode="decimal" style="max-width:100px" value="'+(st.tv!==undefined?esc(st.tv):'')+'"><button class="btn ghost" data-rzputv="'+sid+'|'+esc(P.it.id)+'">Save score</button></div></div>';
-  var ways=(P.now&&P.now.r!==null&&P.now.r>P.tg+1e-9)?rzWaysHtml(s,P.t,P.tg):'';
+  var typ='<details class="rzput"'+(st.tv!==undefined?' open':'')+'><summary>Type a different score instead</summary><label for="rzv_'+sid+'">New score for '+esc(P.it.n)+' (out of '+P.it.mx+')</label><div class="flex" style="gap:8px"><input type="number" id="rzv_'+sid+'" min="0" max="'+P.it.mx+'" step="any" inputmode="decimal" style="max-width:100px" value="'+(st.tv!==undefined?esc(st.tv):'')+'"><button class="btn ghost" data-rzputv="'+sid+'|'+esc(P.it.id)+'">Save score</button></div></details>';
+  var ways='';
   if(P.err)return h+'<p class="mute">'+esc(P.err)+'</p>'+typ+ways;
   var A=P.after||P.best, show=P.add===null?P.best:P.after;
   h+='<table class="gb rzt"><thead><tr><th></th><th>Now</th><th>'+(P.add===null?'At full marks':'After')+'</th></tr></thead><tbody>'+GW.map(function(w){var c0=P.now.c[w[0]], c1=show.c[w[0]], ch=c0&&c1&&c0.got!==c1.got;
@@ -6758,10 +6762,11 @@ function render0(app){
   if(AW.legacyOnly&&(tab==='award'||tab==='scan'||tab==='@care'))html+='<div class="note" style="border-left-color:var(--bad)">Stamps are saved the old way because the Firebase rules refuse the new day records ("awd"). They still count, but they make the app slower to open over time. In the Firebase console \u2192 Firestore \u2192 Rules, allow "awd" the same way as "scansd".</div>';
   if(sid){ app.innerHTML=html+viewScan(); bind(); return; }
   if(!stampsOn()&&tab==='award')tab='home';
-  var tabs=[['home','Home']].concat(stampsOn()?[['award','Award']]:[]).concat([['roll','Roll call'],['scan','Scan'],['scores','Scores'],['@totalsg','Totals'],['@setup','Setup'],['@care','Tools']]);
+  var tabs=[['home','Home']].concat(stampsOn()?[['award','Award']]:[]).concat([['roll','Roll call']]).concat(scanOn()||stampsOn()?[['scan','Scan']]:[]).concat([['scores','Scores'],['@totalsg','Totals'],['@setup','Setup'],['@care','Tools']]);
+  if(tab==='scan'&&!scanOn()&&!stampsOn())tab='roll';
   var g=grpOf(tab); if(g)grpLast[g]=tab;
   var NAV=uiNav(tabs,g), pre=html; html=uiMast(tabs,g)+pre+
-    (g?'<div class="subtabs">'+GROUPS[g].map(function(x){return '<button class="stab'+(tab===x[0]?' on':'')+'" data-tab="'+x[0]+'">'+x[1]+(x[0]==='help'&&helpBadge()?' <span class="hbadge">'+helpBadge()+'</span>':'')+'</button>';}).join('')+'</div>':'');
+    (g?'<div class="subtabs">'+GROUPS[g].filter(function(x){return x[0]!=='import'||scanOn()||stampsOn()||imp.at;}).map(function(x){return '<button class="stab'+(tab===x[0]?' on':'')+'" data-tab="'+x[0]+'">'+x[1]+(x[0]==='help'&&helpBadge()?' <span class="hbadge">'+helpBadge()+'</span>':'')+'</button>';}).join('')+'</div>':'');
   if(!(tab==='roll'&&rc)){if(tab!=='home')html+=bkBanner(); html+=lpBanner(); if(tab!=='totals'&&tab!=='home')html+=pubBanner();}
   if(tab==='home')html+=helpBanner();
   if(tab==='home'&&config.closing&&config.closing.from&&!termBusy)html+='<div class="note" style="margin-top:10px;border-left-color:var(--bad)"><b>Closing \u201c'+esc(config.closing.from)+'\u201d is not finished.</b> <button class="btn ghost" style="padding:3px 10px" data-tab="terms">Finish it in Setup \u2192 Terms</button></div>';
