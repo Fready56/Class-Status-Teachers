@@ -1224,7 +1224,7 @@ function viewScanTab(){
   return (stampsOn()?'<div class="card"><h2>Give stamps</h2><p class="mute" style="margin-top:0">Pick 1 to 5 points, then scan each student\'s card. The points stay picked until you change them. Scanning the same card again within a minute asks before giving another stamp, and every stamp has an Undo.</p>'+
     '<p class="mute" style="margin:0">Stamps and class participation are kept apart: a stamp never counts as taking part, and a participation scan never gives a stamp.</p>'+
     '<div class="flex" style="margin-top:6px"><button class="btn" id="stopen">Open stamp scanner</button></div></div>':'')+
-    (!scanOn()?'':'<div class="card"><h2>'+(scUse()==='a'?'Scan attendance':scUse()==='b'?'Scan participation and attendance':'Scan participation')+'</h2>'+(scUse()!=='p'?'<p class="mute" style="margin-top:0">Each scan marks the student present in today\'s roll call for their block, or late once '+scLateMin()+' minutes have passed since the class start'+(scUse()==='b'?', and counts class participation too':'')+'. Change this in Setup \u2192 Cards & lookup.</p>':'')+'<p class="mute" style="margin-top:0">Camera scans each student card and counts that student as taking part today. One scan per student per day; scanning twice does nothing. This is class participation, not your roll call, and no stamps are given here.</p>'+
+    (!scanOn()?'':'<div class="card"><h2>'+(scUse()==='a'?'Scan attendance':scUse()==='b'?'Scan participation and attendance':'Scan participation')+'</h2>'+(scUse()!=='p'?'<p class="mute" style="margin-top:0">Each scan marks the student present in today\'s roll call for their block, or late once '+scLateMin()+' minutes have passed since the class start'+(scUse()==='b'?', and counts class participation too':'')+'. Change this in Setup \u2192 Grading.</p>':'')+'<p class="mute" style="margin-top:0">Camera scans each student card and counts that student as taking part today. One scan per student per day; scanning twice does nothing. This is class participation, not your roll call, and no stamps are given here.</p>'+
     '<div class="flex"><button class="btn" id="scopen">Open scanner</button></div>'+scAttFinish()+
     '<p class="mute">Today: <b>'+todayN+'</b> scanned. All time from this scanner: '+tot+'.'+(scanPending?' <b>Some scans are waiting to sync.</b>':'')+'</p>'+
     (tot?(ask
@@ -1237,12 +1237,12 @@ function viewScanTab(){
 
 var tab='home', sid=null, q='', expanded=null, armed=null, scAsk=null;
 /* Two tabs hold three sections each; the section you used last opens when you come back. */
-var GROUPS={totalsg:[['board','Board'],['totals','Table'],['recs','Records']],setup:[['roster','Class list'],['classes','Classes'],['cards','Cards & lookup'],['terms','Terms'],['import','Kobo']],care:[['fix','Fix'],['backup','Backup'],['log','Log']]};
+var GROUPS={totalsg:[['board','Board'],['totals','Table'],['recs','Records']],setup:[['roster','Class list'],['classes','Classes'],['grading','Grading'],['terms','Terms'],['cards','Cards & lookup'],['import','Kobo']],care:[['fix','Fix'],['backup','Backup'],['log','Log']]};
 var grpLast={totalsg:'totals',setup:'roster',care:'fix'};
 function grpOf(t){for(var g in GROUPS){if(GROUPS[g].some(function(x){return x[0]===t;}))return g;} return null;}
 var blk='', pv=null, tq='';
 var loaded={roster:false,awards:false,config:false,imp:false}, slow=false, ready=false;
-var APP_VER='2026-12-25 v62', PST={ok:null,err:'',keep:null}, NOCOPY=false, UPD=null;
+var APP_VER='2026-12-25 v64', PST={ok:null,err:'',keep:null}, NOCOPY=false, UPD=null;
 var draft={rjoin:'',roster:'',rblk:null,link:null,form:null,csv:'',period:'',subj:undefined};
 var busy=false, usedraft='', useBusy=false, lastAw={};
 
@@ -1391,6 +1391,8 @@ function awRuleNote(){
   toast('Stamps are being saved the old way because the Firebase rules refuse the new "awd" records. In the Firebase console, allow "awd" the same way as "scansd".');
 }
 /* save one stamp or points-used entry; offline it is kept on this device and sent later */
+/* for writes made in the background: if one is refused, say so (offline writes wait and are not refused) */
+function wErr(what){return function(e){toast(what+' not saved ('+((e&&e.code)||'error')+'). Reload to see what was kept.');};}
 function awSave(e){
   if(AW.legacyOnly)return db.collection('awards').doc(e.id).set(awRec(e)).then(function(){AW.where[e.id]='L';});
   var dk=awDocId(e.ts,e.sid), o={day:ymdOf(e.ts),e:{}}; o.e[e.id]=awRec(e); AW.where[e.id]=dk;
@@ -3349,17 +3351,20 @@ function stampsOn(){return !config.stOff;}
 function scanOn(){return !config.scOff;}
 function scUse(){var u=config.scUse; return u==='a'||u==='b'?u:'p';}
 function scLateMin(){var n=Number(config.scLate); return n>=0&&config.scLate!==''&&config.scLate!=null?n:15;}
-function useCard(){
-  var u=scUse(), on=stampsOn();
-  return '<div class="card"><h2>What you use this app for</h2>'+
-    '<div class="usew"><div><b>Stamp points</b><div class="mute">Points students earn and can use, kept apart from the grade. Off hides the Award tab, the stamp scanner and points everywhere, including the lookup page. Nothing is deleted.</div></div>'+
-      '<button class="tgl'+(on?' on':'')+'" id="usest" role="switch" aria-checked="'+on+'" aria-label="Stamp points"><span></span></button></div>'+(on?stValCard():'')+
+function useCardStamps(){
+  var on=stampsOn();
+  return '<div class="usew"><div><b>Stamp points</b><div class="mute">Points students earn and can use, kept apart from the grade. Off hides the Award tab, the stamp scanner and points everywhere, including the lookup page. Nothing is deleted.</div></div>'+
+      '<button class="tgl'+(on?' on':'')+'" id="usest" role="switch" aria-checked="'+on+'" aria-label="Stamp points"><span></span></button></div>'+(on?stValCard():'');
+}
+function useCardPart(){
+  var u=scUse();
+  return cpCard()+
     '<div class="usew"><div><b>Card scanning</b><div class="mute">Scan students\' ID cards for class participation or attendance. Off: attendance is taken in Roll call only, and the scanner and Kobo import are hidden. Scans already made are kept, just not counted while it is off.</div></div>'+
       '<button class="tgl'+(scanOn()?' on':'')+'" id="usesc" role="switch" aria-checked="'+scanOn()+'" aria-label="Card scanning"><span></span></button></div>'+
     (!scanOn()?'':'<div class="usew" style="display:block"><b>A card scan records</b><div class="mute" style="margin-bottom:6px">Used by the scanner in the Scan tab.</div>'+
       [['p','Class participation'],['a','Attendance (present, or late after the start)'],['b','Both']].map(function(o){return '<label class="opt"><input type="radio" name="scuse" value="'+o[0]+'"'+(u===o[0]?' checked':'')+'>'+o[1]+'</label>';}).join('')+
       (u!=='p'?'<div class="flex" style="align-items:center;gap:8px;margin-top:6px"><label for="sclate" style="margin:0">Late after</label><input type="number" id="sclate" min="0" max="120" step="1" style="max-width:90px" value="'+scLateMin()+'"><span class="mute">minutes from the class start in Setup \u2192 Classes</span></div>':'')+
-    '</div>')+cpCard()+'</div>';
+    '</div>');
 }
 /* attendance by scan: present, or late once the scheduled start plus the late minutes has passed */
 function scAttMark(id,st,day,now){
@@ -3372,7 +3377,7 @@ function scAttMark(id,st,day,now){
   var p=db.raw.merge('att2',slug,o);
   return {k:k,blk:blk,slug:slug,D:D,p:p};
 }
-function scAttUndo(e){if(!db||!e.att)return; var o={d:{}}; o.d[e.att.D]={}; o.d[e.att.D][e.att.id]=db.del(); db.raw.merge('att2',e.att.slug,o).catch(function(){}); logEv('roll','Undid the attendance scan of '+e.name);}
+function scAttUndo(e){if(!db||!e.att)return; var o={d:{}}; o.d[e.att.D]={}; o.d[e.att.D][e.att.id]=db.del(); db.raw.merge('att2',e.att.slug,o).catch(wErr('Attendance undo')); logEv('roll','Undid the attendance scan of '+e.name);}
 /* after scanning: the students of a block not scanned today are marked absent with one tap */
 function scAttFinish(){
   if(scUse()==='p')return '';
@@ -3823,7 +3828,7 @@ function enrWrite(sid,patch,cur){
   ENR[sid]=loc; fresh();
   db.raw.merge('enrol','all',{s:o}).catch(function(e){toast('Not saved ('+((e&&e.code)||'error')+')');});
   var nb=latestBlk(loc,cur);
-  if(nb!==cur&&roster[sid]){var r=Object.assign({},roster[sid],{blk:nb}); roster[sid]=r; db.doc('roster/'+sid).set(r).catch(function(){});}
+  if(nb!==cur&&roster[sid]){var r=Object.assign({},roster[sid],{blk:nb}); roster[sid]=r; db.doc('roster/'+sid).set(r).catch(wErr('Block change'));}
 }
 function rosApply(sid){
   var r=roster[sid], a=rosAct; if(!r||!a||!db)return;
@@ -4365,7 +4370,7 @@ function gbCats(){return cpSrc()==='m'?GB_C.concat([GB_O]):GB_C;}
 function gbCatName(c,i){var x=GB_C.concat([GB_O]).filter(function(y){return y[0]===c;})[0]; return x?x[i]:c;}
 function cpCard(){
   var v=cpSrc(), warn=v==='s'&&scUse()==='a';
-  return '<div class="usew" style="display:block" id="cpw"><b>Class participation is scored from</b><div class="mute" style="margin-bottom:6px">Class participation is 10% of every term grade.</div>'+
+  return '<div class="usew" style="display:block" id="cpw"><b>Scored from</b><div class="mute" style="margin-bottom:6px">10% of every term grade.</div>'+
     [['s','Card scans','active days \u00f7 class days'],['m','My own score per term','e.g. recitation out of 20; add it in Scores like a quiz'],['t','A tally I keep in Roll call','tap \u2713 next to a student who took part that day']].filter(function(o){return o[0]!=='s'||scanOn();}).map(function(o){
       return '<label class="opt"><input type="radio" name="cpsrc" value="'+o[0]+'"'+(v===o[0]?' checked':'')+'><span>'+o[1]+'<span class="mute" style="display:block;font-size:13px">'+o[2]+'</span></span></label>';}).join('')+
     (warn?'<div class="note bad" style="margin-top:8px"><b>Scans record attendance only</b>, so card scans give no class participation and every student would score 0 for it. Choose <b>My own score per term</b> or <b>A tally I keep in Roll call</b>, or set scans to <b>Both</b>.</div>':'')+
@@ -4399,7 +4404,7 @@ function stCapOn(){return !!config.stCapOn;}
 function stCap(){var n=Number(config.stCap); return n>0?n:10;}
 function stValCard(){
   var on=stCapOn();
-  return '<div class="usew" style="display:block" id="stval"><b>Value of stamp points</b><div class="mute" style="margin-bottom:6px">Used when stamp points are added to scores: by themselves (below), or in Consideration when you raise a score (tap a name in Totals \u2192 Grades \u2192 Raise a grade).</div>'+
+  return '<div class="usew" style="display:block" id="stval"><b>Value of stamp points</b><div class="mute" style="margin-bottom:6px">Used when points go onto the major exam (below), or in Consideration when you raise a score (tap a name in Totals, then Consideration).</div>'+
     '<div class="flex" style="align-items:center;gap:8px"><input type="number" id="strate" min="0.1" max="100" step="0.1" style="max-width:90px" value="'+stRate()+'" aria-label="Stamp points per score point"><span id="stratel">stamp point'+(stRate()===1?'':'s')+' = 1 score point</span></div>'+
     '<label class="opt" style="margin-top:10px"><input type="checkbox" id="stcapon"'+(on?' checked':'')+'>Limit how much stamps can add</label>'+
     (on?'<label for="stcap" style="margin-top:6px">Most score points stamps can add, per student per term</label><input type="number" id="stcap" min="1" max="1000" step="1" style="max-width:90px" value="'+stCap()+'">':'')+
@@ -5375,7 +5380,7 @@ function omSave(it,sid,set,ans){
 function omRescore(it){
   var R=GB.res[it.id]||{}, w={s:{}}, n=0, miss=0;
   Object.keys(R).forEach(function(sid){var r=R[sid];
-    if(r&&r.x&&GB.items[r.x]){var sx=omSitScore(it,String(r.a||''),r.s||'A',r.x); if(sx===null){miss++;return;} if(gbScore(r.x,sid)!==sx){var wx={s:{}}; wx.s[sid]=sx; (GB.sc[r.x]||(GB.sc[r.x]={}))[sid]=sx; db.raw.merge('gbs',r.x,wx).catch(function(){}); n++;} return;}
+    if(r&&r.x&&GB.items[r.x]){var sx=omSitScore(it,String(r.a||''),r.s||'A',r.x); if(sx===null){miss++;return;} if(gbScore(r.x,sid)!==sx){var wx={s:{}}; wx.s[sid]=sx; (GB.sc[r.x]||(GB.sc[r.x]={}))[sid]=sx; db.raw.merge('gbs',r.x,wx).catch(wErr('Re-scoring')); n++;} return;}
     var sc=omScore(it,String(r.a||''),r.s||'A'); if(sc===null){miss++;return;} if(gbScore(it.id,sid)!==sc){w.s[sid]=sc; n++;}});
   if(n){var m=GB.sc[it.id]||(GB.sc[it.id]={}); Object.keys(w.s).forEach(function(k){m[k]=w.s[k];}); db.raw.merge('gbs',it.id,w).then(function(){gbOk(it.id);}).catch(function(e){gbFail(it.id,e,'New scores');}); fresh();}
   return {n:n,miss:miss};
@@ -5535,7 +5540,7 @@ function omUndoSession(){
     var R=GB.res[it.id]||(GB.res[it.id]={}), S=GB.sc[it.id]||(GB.sc[it.id]={});
     if(e.before){R[e.sid]=e.before; res.r[e.sid]=e.before;} else {delete R[e.sid]; res.r[e.sid]=db.del();}
     if(e.tid){var St=GB.sc[e.tid]||(GB.sc[e.tid]={}), wt={s:{}}; if(e.old===null||e.old===undefined||e.old===''){delete St[e.sid]; wt.s[e.sid]=db.del();} else {St[e.sid]=e.old; wt.s[e.sid]=e.old;}
-      db.raw.merge('gbs',e.tid,wt).catch(function(){}); return;}
+      db.raw.merge('gbs',e.tid,wt).catch(wErr('Undo')); return;}
     if(e.old===null||e.old===undefined||e.old===''){delete S[e.sid]; scs.s[e.sid]=db.del();} else {S[e.sid]=e.old; scs.s[e.sid]=e.old;}
   });
   /* sheets saved twice in the session: the earliest "before" is the one restored (handled by going oldest first) */
@@ -6086,7 +6091,7 @@ function bindOmr(app){
   Array.prototype.forEach.call(app.querySelectorAll('[data-omk]'),function(el){el.oninput=function(){omKeyDraft[el.getAttribute('data-omk')]=el.value;};});
   var qo=$('#qzok'); if(qo)qo.oninput=function(){omKeyDraft.ok=qo.value; var l=qo.previousElementSibling&&qo.previousElementSibling.querySelector('.mute'); if(l)l.textContent='('+qo.value.toUpperCase().replace(/[^A-H*]/g,'').length+' of '+omOf(it).n+')';};
   var qd=$('#qzdrop'); if(qd)qd.onclick=function(){var o=omOf(it), nom=Object.assign({},o); delete nom.qz; GB.items[it.id]=Object.assign({},GB.items[it.id],{om:nom});
-    db.raw.merge('gbi',it.id,{om:{qz:db.del()}}).catch(function(){}); omKeyDraft={blank:omKeyDraft.blank}; fresh(); render(); toast('Each set\'s key can now be typed on its own');};
+    db.raw.merge('gbi',it.id,{om:{qz:db.del()}}).catch(wErr('Answer key change')); omKeyDraft={blank:omKeyDraft.blank}; fresh(); render(); toast('Each set\'s key can now be typed on its own');};
   bindQz(it);
   var ks=$('#omkeys'); if(ks)ks.onclick=function(){
     var o=omOf(it), keys=Object.assign({},o.keys||{}), bad=[];
@@ -6162,7 +6167,7 @@ function cpSection(b,t){
       if(c.pts!==null&&c.pts!==undefined&&c.pm>0)bits.push(c.pts+' of '+c.pm+' points');
       return '<div class="cprow"><span>'+esc(s.name)+'</span><span><b>'+(c.max>0?r2(c.got)+'/'+r2(c.max):'\u2013')+'</b>'+(bits.length>1?'<span class="mute"> '+esc(bits.join(' + '))+'</span>':'')+'</span></div>';}).join('');
     h+='<details class="cpall"><summary>Each student ('+mem.length+')</summary>'+rows+'</details>';}
-  h+='<p class="mute" style="margin:8px 0 0;font-size:13px">How participation is recorded is set in Setup \u2192 Cards & lookup.</p></div>';
+  h+='<p class="mute" style="margin:8px 0 0;font-size:13px">How participation is recorded is set in Setup \u2192 Grading.</p></div>';
   return h;
 }
 /* attendance: always from Roll call (plus any class record total), changed only there */
@@ -6213,9 +6218,8 @@ function gbFormSave(){
     var nres=Object.keys(GB.res[f.id]||{}).length;
     if(om0&&nres&&(om0.n!==om.n||om0.c!==om.c||om0.k!==om.k)){toast(nres+' sheets are already checked with '+om0.n+' items. Make a new one instead of changing it.');return;}
     if(om0&&om0.n!==om.n){var kk={}; Object.keys(om.keys).forEach(function(x){if(String(om.keys[x]).length===om.n)kk[x]=om.keys[x];}); om.keys=kk;}}
-  var o={t:t,c:f.c,sj:ed?(ed.sj||'main'):sjCur(),n:n,mx:mx,day:day,b:tb,ts:ed?(Number(ed.ts)||Date.now()):Date.now()};
-  if(om)o.om=om;
-  if(ed&&ed.hw)o.hw=ed.hw;
+  var o=Object.assign({},ed||{},{t:t,c:f.c,sj:ed?(ed.sj||'main'):sjCur(),n:n,mx:mx,day:day,b:tb,ts:ed?(Number(ed.ts)||Date.now()):Date.now()});
+  if(om)o.om=om; else delete o.om;
   db.raw.set('gbi',id,o).catch(function(e){toast('Not saved ('+((e&&e.code)||'error')+')');});
   GB.items[id]=o; fresh();
   logEv('grading',(ed?'Changed ':'Added ')+TN[t]+' '+GB_ONE[f.c]+' "'+n+'", out of '+mx+(tb.length?', '+tb.join(', '):', every block')+(day?', '+dayStr(day):''));
@@ -6226,7 +6230,7 @@ function gbDelete(id){
   var keep=JSON.parse(JSON.stringify(o)), ks=JSON.parse(JSON.stringify(GB.sc[id]||{})), n=Object.keys(ks).length;
   gbLogFlush();
   var kr=JSON.parse(JSON.stringify(GB.res[id]||{}));
-  db.doc('gbi/'+id).delete().catch(function(){}); db.doc('gbs/'+id).delete().catch(function(){}); db.doc('gbr/'+id).delete().catch(function(){});
+  var de=wErr('Delete'); db.doc('gbi/'+id).delete().catch(de); db.doc('gbs/'+id).delete().catch(de); db.doc('gbr/'+id).delete().catch(de);
   delete GB.items[id]; delete GB.sc[id]; delete GB.res[id]; fresh(); gbOpen=null;
   logEv('grading','Deleted '+TN[o.t]+' '+GB_ONE[o.c]+' "'+o.n+'" and its '+n+' score'+(n===1?'':'s'));
   toast('Deleted "'+o.n+'"',{delete:function(){
@@ -6292,7 +6296,7 @@ function gbPut(id,sid,raw){
   var old=gbScore(id,sid); if(p.v===old)return true;
   var o={s:{}}; o.s[sid]=p.v===null?db.del():p.v;
   var m=GB.sc[id]||(GB.sc[id]={}); if(p.v===null)delete m[sid]; else m[sid]=p.v; GB.pend[id]=1;
-  if(p.v===null)Object.keys(GB.res).forEach(function(eid){var r0=GB.res[eid]&&GB.res[eid][sid]; if(eid!==id&&r0&&r0.x===id){var rx={r:{}}; rx.r[sid]=db.del(); delete GB.res[eid][sid]; db.raw.merge('gbr',eid,rx).catch(function(){}); toast('Score removed; the sheet it came from can be scanned again');}});
+  if(p.v===null)Object.keys(GB.res).forEach(function(eid){var r0=GB.res[eid]&&GB.res[eid][sid]; if(eid!==id&&r0&&r0.x===id){var rx={r:{}}; rx.r[sid]=db.del(); delete GB.res[eid][sid]; db.raw.merge('gbr',eid,rx).catch(wErr('Freeing the sheet')); toast('Score removed; the sheet it came from can be scanned again');}});
   if(p.v===null&&GB.res[id]&&GB.res[id][sid]){var rr={r:{}}; rr.r[sid]=db.del(); delete GB.res[id][sid];
     db.raw.merge('gbr',id,rr).catch(function(e){toast('Checked sheet not removed ('+((e&&e.code)||'error')+')');});
     toast('Score and checked answer sheet removed; the sheet can be scanned again');}
@@ -6335,20 +6339,29 @@ function viewTerms(){
     '<div class="tgrid">'+TK.map(function(k){return '<div><label for="ts_'+k+'">'+TN[k]+' starts'+(k==='p'?' (optional)':'')+'</label><input type="date" id="ts_'+k+'" data-ts="'+k+'" value="'+(d[k]?ymdInput(d[k]):'')+'"></div>';}).join('')+'</div>'+
     '<div class="flex" style="margin-top:12px"><button class="btn" id="tssave"'+(db?'':' disabled')+'>Save the dates</button>'+(termsReady()?'<span class="mute">Today falls in the <b>'+TN[termNow()]+'</b>.</span>':'<span class="mute">Until these are set, everything counts as Prelim.</span>')+'</div></div>';
   h+=sjCard();
-  h+='<div class="card"><h2>Students who join late, change block or drop</h2><p class="mute" style="margin-top:0">Record these in Setup \u2192 Class list with the day it happened. For the days and the quizzes, activities, projects and exams they were not enrolled for:</p>'+
-    [['s','Leave them out of the grade (unless you enter a make-up score)'],['z','Count them as missed, the way the Excel class record does']].map(function(o){return '<label class="opt"><input type="radio" name="late" value="'+o[0]+'"'+((config.late==='z'?'z':'s')===o[0]?' checked':'')+'>'+o[1]+'</label>';}).join('')+
-    '<p class="mute" style="margin-bottom:0">Days in another block always count with that block. When you write a term into the class record, you are told which students to check by hand.</p></div>';
-  h+='<div class="card"><h2>How a term grade is worked out</h2><p class="mute" style="margin-top:0">The same parts, weights and grade table as the TMC E-Class Record, so a grade here matches the workbook.</p>'+
-    '<table class="wt"><tbody>'+GW.map(function(w){return '<tr><td>'+w[1]+'</td><td>'+w[2]+'%</td></tr>';}).join('')+'</tbody></table>'+
-    '<p class="mute">Each part is the student\'s total divided by the highest possible total, times its weight. The sum is rounded to one decimal and turned into a grade with the TMC table: 75.0 is 3.00, 100 is 1.00, and anything below 75 is 5.00. The final rating is the average of the four term grades; an average above 3.00 becomes 5.00.</p>'+
-    '<p class="mute" style="margin-bottom:0">A term with no quiz, activity, project, exam, roll call or class day yet has no full grade. Until then it shows a grade <span class="sf">so far</span>, worked out from the parts it does have.</p></div>';
-  h+='<div class="card"><h2>Class participation part</h2><p style="margin-top:0">The 10% Oral / class participation part of each term is the days a student was active (scanned), out of the class days of their block in that term.</p><p class="mute">Stamp points are kept separate from the grade. Students use them on their own terms, for example toward a failed major exam, which you add yourself.</p>'+
+  return h+viewTerm();
+}
+/* every rule that decides a grade, in one place */
+function viewGrading(){
+  var u=gpUse(), pm=gpmDraft||config.gpm||{}, h='';
+  h+='<div class="card"><h2>Class participation</h2>'+useCardPart()+'</div>';
+  h+=attWCard();
+  h+='<div class="card"><h2>Stamp points</h2>'+useCardStamps()+'</div>';
+  if(scanOn()&&cpSrc()==='s'&&stampsOn())h+='<div class="card"><h2>Stamp points in class participation</h2><p class="mute" style="margin-top:0">Stamp points are kept apart from the grade unless you choose otherwise here.</p>'+
     '<details class="fold"'+(u!=='d'?' open':'')+'><summary><b>Count stamp points in the grade too</b><span class="mute">'+(u==='d'?'Off':'On')+' \u00b7 for teachers who grade with stamps</span></summary><p class="mute" style="margin-top:0">The class participation part is made from:</p>'+
     [['d','Active days only (recommended)'],['b','Active days and stamp points'],['p','Stamp points only']].map(function(o){return '<label class="opt"><input type="radio" name="gpu" value="'+o[0]+'"'+(u===o[0]?' checked':'')+'>'+o[1]+'</label>';}).join('')+
     '<p class="mute">Active days are out of the class days of the block in that term. Stamp points are those earned in the term, minus points used in it. The bonus has no date, so it stays outside the terms.</p>'+
     (u!=='d'?'<div class="mute" style="margin-top:4px">Points that count as full marks, per term. Leave 0 to use the highest points in the block that term.</div><div class="tgrid">'+TK.map(function(k){return '<div><label for="gpm_'+k+'">'+TN[k]+'</label><input type="number" min="0" step="1" id="gpm_'+k+'" data-gpm="'+k+'" value="'+(Number(pm[k])||0)+'"></div>';}).join('')+'</div><div class="flex" style="margin-top:10px"><button class="btn ghost" id="gpmsave">Save full marks</button></div>':'')+
     '<p class="mute" style="margin-bottom:0">When written into the class record, points go in Participation 1 and days in Participation 2 (or Participation 1 when only one is used).</p></details></div>';
-  return h+attWCard()+absWCard()+viewTerm();
+  h+='<div class="card"><h2>Students who join late, change block or drop</h2><p class="mute" style="margin-top:0">Record these in Setup \u2192 Class list with the day it happened. For the days and the quizzes, activities, projects and exams they were not enrolled for:</p>'+
+    [['s','Leave them out of the grade (unless you enter a make-up score)'],['z','Count them as missed, the way the Excel class record does']].map(function(o){return '<label class="opt"><input type="radio" name="late" value="'+o[0]+'"'+((config.late==='z'?'z':'s')===o[0]?' checked':'')+'>'+o[1]+'</label>';}).join('')+
+    '<p class="mute" style="margin-bottom:0">Days in another block always count with that block. When you write a term into the class record, you are told which students to check by hand.</p></div>';
+  h+=absWCard();
+  h+='<div class="card"><h2>How a term grade is worked out</h2><p class="mute" style="margin-top:0">The same parts, weights and grade table as the TMC E-Class Record, so a grade here matches the workbook.</p>'+
+    '<table class="wt"><tbody>'+GW.map(function(w){return '<tr><td>'+w[1]+'</td><td>'+w[2]+'%</td></tr>';}).join('')+'</tbody></table>'+
+    '<details class="cpall"><summary>How it is worked out</summary><p class="mute">Each part is the student\'s total divided by the highest possible total, times its weight. The sum is rounded to one decimal and turned into a grade with the TMC table: 75.0 is 3.00, 100 is 1.00, and anything below 75 is 5.00. The final rating is the average of the four term grades; an average above 3.00 becomes 5.00.</p>'+
+    '<p class="mute" style="margin-bottom:0">A term with no quiz, activity, project, exam, roll call or class day yet has no full grade. Until then it shows a grade <span class="sf">so far</span>, worked out from the parts it does have.</p></details></div>';
+  return h;
 }
 function termsSave(){
   var d={}; TK.forEach(function(k){var el=$('#ts_'+k); var v=el?String(el.value||''):''; d[k]=v?Number(v.replace(/-/g,'')):0;});
@@ -6743,7 +6756,7 @@ function viewCards(){
     return '<div class="qc"><div class="n">'+esc(s.name)+'</div>'+(u?qrSvg(u):'<p style="font-size:12px;color:#888">No link yet</p>')+'<div class="i">'+esc(s.sch||s.id)+'</div></div>';
   }).join('');
   var ok=sts.length&&sts.every(function(s){return urlFor(s);});
-  return useCard()+lkCard()+blockBar()+'<div class="card"><h2>QR card setup</h2>'+
+  return lkCard()+blockBar()+'<div class="card"><h2>QR card setup</h2>'+
     '<label for="mode">When a card is scanned…</label><select id="mode"><option value="app"'+(config.mode==='app'?' selected':'')+'>Open this app on the student</option><option value="form"'+(config.mode==='form'?' selected':'')+'>Open my Google Form with the name filled in</option><option value="text"'+(config.mode==='text'?' selected':'')+'>Plain text, for an offline form app (ODK Collect / KoboCollect)</option></select>'+
     (config.mode==='text'
       ? '<p class="mute">Each card holds plain text such as "25-012345 - Maria Santos" (school ID and name). Scan it with the barcode question in ODK Collect or KoboCollect. No internet is needed.</p>'
@@ -6799,6 +6812,8 @@ function uiHills(cls,w,h){
   s+='<path d="M'+(.86*w).toFixed(1)+' '+h+' C'+(.92*w).toFixed(1)+' '+(h*.15).toFixed(1)+' '+(.99*w).toFixed(1)+' '+(h*.15).toFixed(1)+' '+(1.05*w).toFixed(1)+' '+h+'Z" fill="var(--hill2)"/>';
   return s+'</svg>';
 }
+/* closing the page while changes are still uploading and this browser keeps no offline copy would lose them: ask first */
+window.addEventListener('beforeunload',function(e){var up=Object.keys(PEND).some(function(k){return PEND[k];}); if(up&&PST.ok===false){e.preventDefault(); e.returnValue='Some changes are still uploading.'; return e.returnValue;}});
 function uiConn(){
   var off=navigator.onLine===false, up=Object.keys(PEND).some(function(k){return PEND[k];});
   return {st:off?'off':(up?'up':'ok'), word:off?'Offline':(up?'Saving':'Online'),
@@ -6883,7 +6898,7 @@ function noCopyCard(){
 }
 function cpAskCard(){
   if(config.cpAsked||config.cpSrc||config.scOff!==undefined)return '';
-  return '<div class="hc" id="cpask"><div class="hhead"><h2>How do you record class participation?</h2></div><p class="mute" style="margin:0 0 8px">Pick one. The app shows only what you use. You can change it any time in Setup \u2192 Cards & lookup.</p>'+
+  return '<div class="hc" id="cpask"><div class="hhead"><h2>How do you record class participation?</h2></div><p class="mute" style="margin:0 0 8px">Pick one. The app shows only what you use. You can change it any time in Setup \u2192 Grading.</p>'+
     [['s','I scan students\' ID cards','Each scan counts the day; attendance can be scanned too'],['t','I tick \u2713 in Roll call','No cards; attendance and participation are both in Roll call'],['m','I give recitation scores','Typed in Scores, like a quiz; attendance in Roll call']].map(function(o){
       return '<button class="btn ghost cpopt" data-cpask="'+o[0]+'"><b>'+o[1]+'</b><span class="mute">'+o[2]+'</span></button>';}).join('')+
     '<button class="btn ghost" style="margin-top:4px" data-cpask="later">Decide later</button></div>';
@@ -6938,7 +6953,7 @@ function render0(app){
   if(db&&loaded.config)lpCheck();
   html=html.replace('<div class="subtabs">',updBanner()+'<div class="subtabs">'); if(!g)html+=updBanner();
   if(db&&!loaded.roster&&tab!=='@care'&&tab!=='backup'&&tab!=='log'&&tab!=='fix'&&tab!=='help'){app.innerHTML=NAV+'<div class="pg">'+html+noCopyCard()+'</div>'; bind(); return;}
-  html+= tab==='home'?viewHome(): tab==='award'?viewAward(): tab==='scan'?viewScanTab(): tab==='totals'?viewTotals(): tab==='import'?viewImport(): tab==='roster'?viewRoster(): tab==='board'?viewBoard(): tab==='roll'?viewRoll(): tab==='scores'?viewScores(): tab==='recs'?viewRecs(): tab==='classes'?viewClasses(): tab==='terms'?viewTerms(): tab==='fix'?viewFix(): tab==='backup'?viewBackup(): tab==='log'?viewLog(): tab==='help'?viewHelp(): viewCards();
+  html+= tab==='home'?viewHome(): tab==='award'?viewAward(): tab==='scan'?viewScanTab(): tab==='totals'?viewTotals(): tab==='import'?viewImport(): tab==='roster'?viewRoster(): tab==='board'?viewBoard(): tab==='roll'?viewRoll(): tab==='scores'?viewScores(): tab==='recs'?viewRecs(): tab==='classes'?viewClasses(): tab==='terms'?viewTerms(): tab==='grading'?viewGrading(): tab==='fix'?viewFix(): tab==='backup'?viewBackup(): tab==='log'?viewLog(): tab==='help'?viewHelp(): viewCards();
   app.innerHTML=NAV+'<div class="pg">'+html+'</div>'; bind(); autoPubTick();
   var ug=$('#updgo'); if(ug)ug.onclick=function(){try{caches.keys().then(function(ks){return Promise.all(ks.filter(function(k){return k.indexOf('class-status-shared-')===0;}).map(function(k){return caches.delete(k);}));}).then(function(){location.reload();});}catch(e){location.reload();}};
 }
@@ -7124,7 +7139,7 @@ function bind(){
   var rcl=$('#rclose'); if(rcl)rcl.onclick=function(){rosOpen=null; rosAct=null; render();};
   Array.prototype.forEach.call(app.querySelectorAll('[data-tlx]'),function(b){b.onclick=function(){var p=b.getAttribute('data-tlx').split('|'); rosUndo(p[0],p[1]);};});
   Array.prototype.forEach.call(app.querySelectorAll('[data-rdel]'),function(b){b.onclick=function(){var id=b.getAttribute('data-rdel'); confirmThen('del'+id,function(){
-    var r0=roster[id]; if(!db||!r0)return; db.doc('roster/'+id).delete().catch(function(){}); if(ENR[id]){var o={}; o[id]=db.del(); db.raw.merge('enrol','all',{s:o}).catch(function(){}); delete ENR[id];}
+    var r0=roster[id]; if(!db||!r0)return; db.doc('roster/'+id).delete().catch(wErr('Removing the student')); if(ENR[id]){var o={}; o[id]=db.del(); db.raw.merge('enrol','all',{s:o}).catch(function(){}); delete ENR[id];}
     logEv('roster','Deleted student '+(r0.name||id)+' ('+id+') for good'+(r0.blk?', block '+r0.blk:'')); rosOpen=null; toast('Deleted '+(r0.name||id));});};});
   var sdr=$('#showdr'); if(sdr)sdr.onchange=function(){showDr=sdr.checked; render();};
   var an=$('#addn'); if(an)an.onclick=addNames;
@@ -7165,7 +7180,7 @@ function bindScores(app){
   Array.prototype.forEach.call(app.querySelectorAll('[data-gbo]'),function(b){b.onclick=function(){gbOpen=b.getAttribute('data-gbo'); gbBad={}; gbPaste=''; armed=null; render(); window.scrollTo(0,0);};});
   Array.prototype.forEach.call(app.querySelectorAll('[data-cpask]'),function(b){b.onclick=function(){var v=b.getAttribute('data-cpask');
     if(v==='later'){saveConfig({cpAsked:true}); render(); return;}
-    saveConfig({cpAsked:true,cpSrc:v,scOff:v!=='s'}); logEv('settings','Class participation recorded by '+({s:'card scans',t:'a tally in Roll call',m:'recitation scores'})[v]); fresh(); render(); toast('Saved. Change it in Setup \u2192 Cards & lookup');};});
+    saveConfig({cpAsked:true,cpSrc:v,scOff:v!=='s'}); logEv('settings','Class participation recorded by '+({s:'card scans',t:'a tally in Roll call',m:'recitation scores'})[v]); fresh(); render(); toast('Saved. Change it in Setup \u2192 Grading');};});
   Array.prototype.forEach.call(app.querySelectorAll('[data-gba]'),function(b){b.onclick=function(){gbNewForm(b.getAttribute('data-gba')); render(); window.scrollTo(0,0);};});
   var gfn=$('#gfn'); if(gfn)gfn.oninput=function(){if(gbForm)gbForm.n=gfn.value;};
   var gfm=$('#gfm'); if(gfm)gfm.oninput=function(){if(gbForm)gbForm.mx=gfm.value;};
