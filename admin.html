@@ -191,6 +191,7 @@ tr.drp td{opacity:.6}
 .omrv .omwl button{text-align:left;font-weight:400}
 .omrv input{width:100%;padding:8px;border-radius:4px;border:1px solid #3B4753;background:#0B0F13;color:#F2F5F8}
 .omrv .omsc{font:600 18px var(--serif);margin:8px 0}
+.omrv .omkey{font-size:13px;margin:-4px 0 8px;word-break:break-word}.omrv .omkey code{font-size:12px;letter-spacing:.04em}
 .omrv .kpa{display:grid;grid-template-columns:1fr 2fr;gap:6px;margin-top:6px}
 .omrv .kpa button{padding:11px 0;font-size:16px;font-weight:600;border-radius:4px;border:1px solid #3B4753;background:#1A222B;color:#F2F5F8}
 .omrv .kpa .kok{background:#17503F;border-color:#17503F} .omrv .kpa button[disabled]{opacity:.45}
@@ -1233,7 +1234,7 @@ var grpLast={totalsg:'totals',setup:'roster',care:'fix'};
 function grpOf(t){for(var g in GROUPS){if(GROUPS[g].some(function(x){return x[0]===t;}))return g;} return null;}
 var blk='', pv=null, tq='';
 var loaded={roster:false,awards:false,config:false,imp:false}, slow=false, ready=false;
-var APP_VER='2026-12-25 v54', PST={ok:null,err:'',keep:null}, NOCOPY=false, UPD=null;
+var APP_VER='2026-12-25 v55', PST={ok:null,err:'',keep:null}, NOCOPY=false, UPD=null;
 var draft={rjoin:'',roster:'',rblk:null,link:null,form:null,csv:'',period:'',subj:undefined};
 var busy=false, usedraft='', useBusy=false, lastAw={};
 
@@ -5289,13 +5290,30 @@ function omWhyText(r){
 }
 function omHint(t){var e=document.getElementById('scres'); if(e&&!OMS.rev){e.className='res'; e.innerHTML=''; var b=document.createElement('div'); b.textContent=t; e.appendChild(b);}}
 /* one reading: check it, then save at once when everything is clear, or ask */
+/* the key this sheet was checked with, and any key that fits the answers far better:
+   another set of this exam, or a set of another exam with answer sheets (the same exam made again for another block) */
+function omFit(it,ans,set){
+  var o=omOf(it); if(!o)return null; var a=ans.join?ans.join(''):String(ans), cnt=function(k){if(!k||k.length<o.n)return -1; var s=0; for(var i=0;i<o.n;i++)if(k[i]==='*'||k[i]===a[i])s++; return s;};
+  var mine=cnt(omKeyFor(it,set)), best=null;
+  OM_L.slice(0,o.k).split('').forEach(function(x){if(x===set)return; var v=cnt(omKeyFor(it,x)); if(v>=0&&(!best||v>best.v))best={v:v,set:x,id:it.id};});
+  Object.keys(GB.items).forEach(function(id){if(id===it.id)return; var j=GB.items[id], oj=j&&j.om; if(!oj||!oj.keys||oj.n!==o.n)return;
+    Object.keys(oj.keys).forEach(function(x){var k=String(oj.keys[x]||''), v=cnt(k); if(v>=0&&(!best||v>best.v))best={v:v,set:x,id:id};});});
+  var far=best&&mine>=0&&best.v>=Math.max(mine+Math.ceil(o.n*0.25),Math.ceil(o.n*0.8));
+  return {mine:mine,key:omKeyFor(it,set),best:far?best:null};
+}
+function omFitHtml(it,F){
+  if(!F||!F.best)return '';
+  var b=F.best, j=GB.items[b.id], where=b.id===(it.id)?'the key of <b>Set '+esc(b.set)+'</b>':'the Set '+esc(b.set)+' key of <b>'+esc((j&&j.n)||'another exam')+'</b>'+(j&&j.b&&j.b.length?' ('+esc(j.b.join(', '))+')':'')+(j&&j.t&&j.t!==it.t?' in '+esc(TN[j.t]||''):'');
+  return '<div class="omw" style="border-left:4px solid var(--bad);padding-left:8px"><b>These answers fit '+where+' far better ('+b.v+' right) than the key they are checked with ('+F.mine+').</b> '+(b.id===it.id?'Check the shaded set.':'You may be checking the wrong exam, or the sets were made again after the key was copied.')+'</div>';
+}
 function omGot(r,src){
   var it=OMS.it, o=omOf(it), w=omWho(it,r.idd), sid=w.sid;
-  var prev=sid?(GB.res[it.id]||{})[sid]:null, same=prev&&prev.a===r.ans.join('')&&prev.s===(r.set||'A');
+  var prev=sid?(GB.res[it.id]||{})[sid]:null, same=prev&&prev.a===r.ans.join('')&&prev.s===(r.set||'A')&&gbScore(it.id,sid)!==null;
   if(same&&src==='cam'){omSay('dup',roster[sid].name,'Already saved \u00b7 next sheet'); return;}
   /* this session already saved another sheet with the same ID */
   var dupe=sid&&(OMS.log||[]).some(function(e){return e.sid===sid&&!e.undone;})&&!same;
-  var needs=!sid||r.fl.length||r.setFl||(o.k>1&&!r.set)||!!prev||r.extra.length||dupe;
+  var fit=(sid&&(r.set||o.k===1))?omFit(it,r.ans,r.set||'A'):null;
+  var needs=!sid||r.fl.length||r.setFl||(o.k>1&&!r.set)||!!prev||r.extra.length||dupe||!!(fit&&fit.best);
   if(!needs&&OMS.auto){var sc=omSaveLogged(it,sid,r.set||'A',r.ans,r.nameImg); omBeep(true);
     omSay('ok',roster[sid].name+'  '+(sc===null?'saved':sc+' / '+o.n),'ID '+omIdFmt(r.idd)+(o.k>1?' \u00b7 Set '+r.set:'')+' \u00b7 '+(sc===null?'no answer key for set '+r.set+' yet':'saved')+' \u00b7 next sheet');
     if(src==='cam')SC.hold=performance.now()+1200; return;}
@@ -5357,6 +5375,8 @@ function omRevHtml(){
   h+=R.fl.map(function(f){return (R.rowImg&&R.rowImg[f.i]?'<img class="omrowimg" alt="No. '+(f.i+1)+' as photographed" src="'+R.rowImg[f.i]+'">':'')+'<div class="omrow"><span>No. '+(f.i+1)+'</span>'+OM_L.slice(0,o.c).split('').concat(['-']).map(function(x){return '<button data-omans="'+f.i+'|'+x+'"'+(R.ans[f.i]===x?' class="on"':'')+'>'+(x==='-'?'blank':x)+'</button>';}).join('')+'</div>';}).join('');
   var sc=R.sid&&(R.set||o.k===1)?omScore(it,R.ans.join(''),R.set||'A'):null;
   h+='<div class="omsc">'+(sc===null?(R.set||o.k===1?'No answer key for set '+(R.set||'A')+' yet':''):'Score '+sc+' / '+o.n)+'</div>';
+  if(sc!==null){var F=omFit(it,R.ans,R.set||'A');
+    h+='<div class="mute omkey">Checked with the '+(o.k>1?'Set '+esc(R.set||'A')+' ':'')+'key of <b>'+esc(it.n||'this exam')+'</b>: <code>'+esc(String(F.key).replace(/(.{5})/g,'$1 ').trim())+'</code></div>'+omFitHtml(it,F);}
   return h+'<div class="kpa"><button data-omrev="no">Skip</button><button data-omrev="ok" class="kok"'+(R.sid&&(R.set||o.k===1)&&!R.fl.some(function(f){return OM_L.indexOf(R.ans[f.i])>=o.c||R.ans[f.i]==='*';})?'':' disabled')+'>Save</button></div></div>';
 }
 function omRevShow(){
@@ -5947,6 +5967,7 @@ function gbFormSave(){
   var id=f.id||('i'+Date.now().toString(36)+Math.random().toString(36).slice(2,6));
   var om0=ed&&ed.om&&ed.om.n?ed.om:null, om=null;
   if(f.om&&f.om.on){om={n:Math.round(Number(f.om.n)),c:Number(f.om.c)===5?5:4,k:Math.max(1,Math.min(8,Number(f.om.k)||1)),p:f.om.p==='l'?'l':'s',keys:om0&&om0.keys?om0.keys:{}};
+    if(om0&&om0.qz&&om0.n===om.n&&om0.k===om.k&&om0.c===om.c)om.qz=om0.qz;
     var nres=Object.keys(GB.res[f.id]||{}).length;
     if(om0&&nres&&(om0.n!==om.n||om0.c!==om.c||om0.k!==om.k)){toast(nres+' sheets are already checked with '+om0.n+' items. Make a new one instead of changing it.');return;}
     if(om0&&om0.n!==om.n){var kk={}; Object.keys(om.keys).forEach(function(x){if(String(om.keys[x]).length===om.n)kk[x]=om.keys[x];}); om.keys=kk;}}
@@ -6028,7 +6049,11 @@ function gbPut(id,sid,raw){
   delete gbBad[sid];
   var old=gbScore(id,sid); if(p.v===old)return true;
   var o={s:{}}; o.s[sid]=p.v===null?db.del():p.v;
-  var m=GB.sc[id]||(GB.sc[id]={}); if(p.v===null)delete m[sid]; else m[sid]=p.v; GB.pend[id]=1; fresh();
+  var m=GB.sc[id]||(GB.sc[id]={}); if(p.v===null)delete m[sid]; else m[sid]=p.v; GB.pend[id]=1;
+  if(p.v===null&&GB.res[id]&&GB.res[id][sid]){var rr={r:{}}; rr.r[sid]=db.del(); delete GB.res[id][sid];
+    db.raw.merge('gbr',id,rr).catch(function(e){toast('Checked sheet not removed ('+((e&&e.code)||'error')+')');});
+    toast('Score and checked answer sheet removed; the sheet can be scanned again');}
+  fresh();
   db.raw.merge('gbs',id,o).then(function(){gbOk(id);}).catch(function(e){gbFail(id,e);});
   gbLogAdd(id,sid,old,p.v);
   return true;
