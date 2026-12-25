@@ -390,6 +390,18 @@ h2{font:600 18px/1.3 var(--serif);border-bottom:1px solid var(--line)}
 .tab.on .ic{background:var(--tint)}
 @media (max-width:380px){.tab{font-size:10px;letter-spacing:-.02em}.tab .ic{width:38px}}
 .tabs.n7{grid-template-columns:repeat(7,minmax(0,1fr))}
+#scanov .res>div{font-size:24px;line-height:1.2}
+#scanov .vid{transition:box-shadow .15s}#scanov .vid.fok{box-shadow:inset 0 0 0 6px #3FD08F}#scanov .vid.fdup{box-shadow:inset 0 0 0 6px #F2B33D}#scanov .vid.fbad{box-shadow:inset 0 0 0 6px #F0604D}
+#scn.lnk{text-decoration:underline;cursor:pointer;opacity:1!important}
+#scmiss{position:absolute;inset:0;z-index:5;background:#0B0F13;display:flex;flex-direction:column}
+#scmiss .mh{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 15px;background:#1A222B;font-size:17px}#scmiss .mh span{opacity:.85;font-size:14px}
+#scmiss .ml{flex:1;overflow:auto;padding:6px 15px;font-size:16px}#scmiss .ml div{padding:9px 0;border-bottom:1px solid #26313B}
+#scmiss .mf{display:flex;gap:8px;padding:12px 15px;background:#1A222B;flex-wrap:wrap}#scmiss .mf button{flex:1;min-width:110px;padding:12px;border-radius:10px;border:1px solid #3A4754;background:#10161C;color:#F2F5F8;font:inherit;font-weight:600}#scmiss .mf button.pri{background:#0D5C55;border-color:#0D5C55}
+#scanov .res,#scanov .res.ok,#scanov .res.dup,#scanov .res.bad{color:#F2F5F8}
+.hwq{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}.hwq .bdseg{margin-top:6px}
+.gbsame{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+.rzw{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}.rzwr{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0;border-top:1px dashed var(--line)}.rzwr span{overflow-wrap:anywhere}
+.rzput{margin-top:12px}.sbm{font-size:11px;font-weight:600;color:#8a5a00;background:#fff3d6;border-radius:6px;padding:1px 5px;margin-left:4px;white-space:nowrap}
 .lklink{margin:12px 0 4px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--tint)}.lklink label{display:block;font-weight:600;margin:0 0 6px}.lklink input{width:100%;box-sizing:border-box;font-size:13px}
 .rulesbox{white-space:pre-wrap;font-size:12px;line-height:1.45;background:var(--tint);border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0 0;overflow-x:auto;max-height:300px}
 .sucard label{display:block;font-weight:600;font-size:14px;margin:0 0 5px}
@@ -896,7 +908,7 @@ function renderSc(list){
         row.appendChild(it); d.appendChild(row);
       });
       if(p.at){var ra=el('div','crow'); ra.appendChild(el('b',null,'Attendance')); ra.appendChild(el('span','mute',p.at.s+(p.at.m!=null?' of '+p.at.m+' days':''))); d.appendChild(ra);}
-      if(p.e){var re=el('div','crow'); re.appendChild(el('b',null,'Major exam')); re.appendChild(el('span','mute',of(p.e.s,p.e.m))); d.appendChild(re);}
+      if(p.e){var re=el('div','crow'); re.appendChild(el('b',null,'Major exam')); re.appendChild(el('span','mute',of(p.e.s,p.e.m)+(p.e.b?' (includes +'+p.e.b+' from stamp points)':''))); d.appendChild(re);}
       box.appendChild(d);
     });
     if(sub.fr!=null){var rf=el('div','crow'); rf.appendChild(el('b',null,'Final rating')); rf.appendChild(el('span','mute',String(Math.round(sub.fr*100)/100))); box.appendChild(rf);}
@@ -988,10 +1000,49 @@ function scFind(text){
   for(i=0;i<ids.length;i++){var r=roster[ids[i]]; if(r.sch&&scKey(r.sch)&&k.indexOf(scKey(r.sch))===0&&k.length<=scKey(r.sch).length+80&&/\d/.test(r.sch))return ids[i];}
   return null;
 }
-function scShow(cls,a,b){var r=document.getElementById('scres'); if(!r)return; clearTimeout(SC.rt); if(cls)SC.rt=setTimeout(function(){var q=document.getElementById('scres'); if(q&&SC.stream){q.className='res';q.textContent='Ready for the next card';}},3500); r.className='res '+cls; r.innerHTML='';var x=document.createElement('div');x.textContent=a;r.appendChild(x); if(b){var y=document.createElement('small');y.textContent=b;r.appendChild(y);}}
+/* ===== scanner: which class this is, how many are in, who is missing ===== */
+function scClassBlk(){
+  var now=schToday().filter(function(x){return x.st==='now';})[0]; if(now)return {b:now.b,sch:true};
+  var e=(SC.log||[]).filter(function(x){return x.sid&&roster[x.sid];})[0]; if(e){var b=blkOnId(e.sid,roster[e.sid].blk,scToday()); if(b!==null)return {b:b,sch:false};}
+  return null;
+}
+/* in: scanned today in the way this scanner records (attendance, participation or both) */
+function scIn(id,day,use){
+  if(use==='p')return !!scanDocs[day+'_'+id];
+  var st=roster[id], b=blkOnId(id,st&&st.blk,day); if(b===null)return false;
+  var v=((attSum[slugOf(b)]||{}).d||{})[String(day)]||{}; var k=v[id];
+  return k==='p'||k==='l'||(use==='b'&&!!scanDocs[day+'_'+id]);
+}
+function scCount(){
+  var c=scClassBlk(); if(!c)return null;
+  var day=scToday(), use=scUse(), mem=students().filter(function(s){return blkOnId(s.id,s.blk,day)===c.b;});
+  var inn=mem.filter(function(s){return scIn(s.id,day,use);});
+  return {b:c.b,n:mem.length,k:inn.length,miss:mem.filter(function(s){return !scIn(s.id,day,use);}).sort(function(a,b){return a.name.localeCompare(b.name);})};
+}
+function scMissShow(){
+  var o=document.getElementById('scanov'), c=scCount(); if(!o||!c)return false;
+  var m=document.getElementById('scmiss'); if(!m){m=document.createElement('div'); m.id='scmiss'; o.appendChild(m);}
+  m.innerHTML='';
+  var h=document.createElement('div'); h.className='mh';
+  var t=document.createElement('b'); t.textContent=c.miss.length?'Not scanned yet \u00b7 '+(c.b||'No block'):'Everyone in '+(c.b||'No block')+' is in';
+  var s=document.createElement('span'); s.textContent=c.k+' of '+c.n+' in';
+  h.appendChild(t); h.appendChild(s); m.appendChild(h);
+  var l=document.createElement('div'); l.className='ml';
+  c.miss.forEach(function(st){var d=document.createElement('div'); d.textContent=st.name+(st.sch?'  \u00b7  '+st.sch:''); l.appendChild(d);});
+  m.appendChild(l);
+  var f=document.createElement('div'); f.className='mf';
+  var b1=document.createElement('button'); b1.textContent='Keep scanning'; b1.onclick=function(){m.remove();};
+  var b2=document.createElement('button'); b2.textContent='Open roll call'; b2.onclick=function(){m.remove(); scStop(); rcBlk=c.b; tab='roll'; render();};
+  var b3=document.createElement('button'); b3.textContent='Close the scanner'; b3.className='pri'; b3.onclick=function(){m.remove(); scStop(); render();};
+  f.appendChild(b1); f.appendChild(b2); f.appendChild(b3); m.appendChild(f);
+  return true;
+}
+function scFlash(cls){var v=document.querySelector('#scanov .vid'); if(!v)return; v.classList.remove('fok','fdup','fbad'); void v.offsetWidth; if(cls)v.classList.add('f'+cls); clearTimeout(SC.ft); SC.ft=setTimeout(function(){v.classList.remove('fok','fdup','fbad');},900);}
+
+function scShow(cls,a,b){var r=document.getElementById('scres'); if(!r)return; clearTimeout(SC.rt); if(cls)scFlash(cls); if(cls)SC.rt=setTimeout(function(){var q=document.getElementById('scres'); if(q&&SC.stream){q.className='res';q.textContent='Ready for the next card';}},3500); r.className='res '+cls; r.innerHTML='';var x=document.createElement('div');x.textContent=a;r.appendChild(x); if(b){var y=document.createElement('small');y.textContent=b;r.appendChild(y);}}
 function scList(){
   var l=document.getElementById('sclst'); if(!l)return; l.innerHTML='';
-  var h=document.getElementById('scn'); if(h)h.textContent=SC.log.length+' scanned this session'+(scanPending?' · waiting to sync':'');
+  var h=document.getElementById('scn'); if(h){var cc=scCount(); h.textContent=(cc?cc.k+' of '+cc.n+' in \u00b7 '+(cc.b||'No block'):SC.log.length+' scanned this session')+(scanPending?' \u00b7 waiting to sync':''); h.classList.toggle('lnk',!!cc); h.onclick=cc?function(){scMissShow();}:null; h.title=cc?'See who is not scanned yet':'';}
   SC.log.slice(0,40).forEach(function(e){
     var d=document.createElement('div'), s=document.createElement('span'); s.textContent=new Date(e.ts).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'})+'  '+e.name;
     d.appendChild(s);
@@ -1012,7 +1063,7 @@ function scHandle(text){
   var st=roster[id], day=scToday(), docId=day+'_'+id, use=scUse();
   if(blkOnId(id,st.blk,day)===null){scBeep(false); scShow('bad',st.name,'Marked as not enrolled today. If they are back, change it in Setup \u2192 Class list.'); return;}
   if(!db){scBeep(false); scShow('bad','Not saved','Saving is not available in this view'); return;}
-  var did=[], ent={id:null,name:st.name,ts:now};
+  var did=[], ent={id:null,sid:id,name:st.name,ts:now}, cb=(schToday().filter(function(x){return x.st==='now';})[0]||{}).b, sb=blkOnId(id,st.blk,day);
   if(use!=='p'){
     var am=scAttMark(id,st,day,now);
     if(am.dup){if(use==='a'){scBeep(false); scShow('dup',st.name,'Already marked '+(am.k==='l'?'late':'present')+' today'); return;}}
@@ -1032,7 +1083,10 @@ function scHandle(text){
     }
   }
   SC.log.unshift(ent); scList();
-  SC.hold=performance.now()+900; scBeep(true); scShow('ok',st.name,(st.sch?st.sch+' \u00b7 ':'')+did.join(' and '));
+  var other=cb!==undefined&&sb!==null&&sb!==cb;
+  SC.hold=performance.now()+900; scBeep(!other);
+  scShow(other?'dup':'ok',st.name,(other?'From '+(sb||'no block')+', not this class ('+(cb||'no block')+') \u00b7 ':'')+(st.sch?st.sch+' \u00b7 ':'')+(sb&&!other?sb+' \u00b7 ':'')+did.join(' and '));
+  if(other)logEv('scan','Scanned during '+(cb||'no block')+' but is in '+(sb||'no block')+': '+st.name,id);
 }
 function scStatus(){var e=document.getElementById('scst'); if(!e)return; var v=document.getElementById('scvid'); e.textContent=(SC.err?'Problem: '+SC.err+' · ':'')+'Camera '+(v&&v.videoWidth?v.videoWidth+'x'+v.videoHeight:'starting')+' · frames checked: '+SC.frames+' · '+(typeof jsQR==='function'?'reader ready':'reader MISSING');}
 function scBox(pts,out){
@@ -1120,7 +1174,9 @@ function scOpen(){
     o=document.createElement('div'); o.id='scanov';
     o.innerHTML='<div class="top"><b>Scan participation</b><span id="scn" style="font-size:13px;opacity:.8"></span><button id="scx">Close</button></div><div class="vid"><video id="scvid" playsinline webkit-playsinline muted autoplay></video><div class="box" id="scbox"></div></div><div id="scst" style="font-size:12px;padding:4px 14px;background:#111;opacity:.85">Starting camera…</div><div class="res" id="scres">Point the camera at a card</div><div class="lst" id="sclst"></div>';
     document.body.appendChild(o);
-    document.getElementById('scx').onclick=function(){scStop();render();};
+    document.getElementById('scx').onclick=function(){
+      if(!document.getElementById('scmiss')&&SC.mode!=='score'&&SC.mode!=='stamp'&&SC.mode!=='omr'&&(SC.log||[]).length){var cc=scCount(); if(cc&&cc.miss.length&&scMissShow())return;}
+      var mm=document.getElementById('scmiss'); if(mm)mm.remove(); scStop(); render();};
   }
   var sm=SC.mode==='score', stm=SC.mode==='stamp', omm=SC.mode==='omr'; o.classList.toggle('score',sm); o.classList.toggle('stamp',stm); o.classList.toggle('omr',omm);
   if(!document.getElementById('scomr')){var om=document.createElement('div'); om.className='omrp omrv'; om.id='scomr'; o.insertBefore(om,document.getElementById('sclst'));} var omb=document.getElementById('scomr'); if(omb){omb.style.display='none'; omb.innerHTML='';} var tb=o.querySelector('.top b'); if(tb)tb.textContent=sm?'Scan to score \u00b7 '+((GB.items[gbOpen]||{}).n||''):(stm?'Giving stamps':(omm?'Checking \u00b7 '+((GB.items[gbOpen]||{}).n||''):'Class participation'));
@@ -1177,7 +1233,7 @@ var grpLast={totalsg:'totals',setup:'roster',care:'fix'};
 function grpOf(t){for(var g in GROUPS){if(GROUPS[g].some(function(x){return x[0]===t;}))return g;} return null;}
 var blk='', pv=null, tq='';
 var loaded={roster:false,awards:false,config:false,imp:false}, slow=false, ready=false;
-var APP_VER='2026-12-24 v52', PST={ok:null,err:'',keep:null}, NOCOPY=false, UPD=null;
+var APP_VER='2026-12-25 v54', PST={ok:null,err:'',keep:null}, NOCOPY=false, UPD=null;
 var draft={rjoin:'',roster:'',rblk:null,link:null,form:null,csv:'',period:'',subj:undefined};
 var busy=false, usedraft='', useBusy=false, lastAw={};
 
@@ -1995,7 +2051,7 @@ function gradeBreak(s,T){
 }
 function gbChips(s,T){
   var ch=[]; gbCats().forEach(function(c){gbItemsS(s,T,c[0]).forEach(function(it){var v=gbScore(it.id,s.id);
-    ch.push('<button class="chip'+(v===null?' miss':'')+'" data-gbj="'+esc(it.id)+'|'+esc(s.id)+'">'+esc(it.n)+' \u00b7 '+(v===null?'blank':v)+' / '+it.mx+(function(){var ax=gbAdd(it.id,s.id); return ax?' <span class="mute">('+r2(ax.f)+' + '+gbAddSum(ax)+')</span>':'';})()+'</button>');});});
+    ch.push('<button class="chip'+(v===null?' miss':'')+'" data-gbj="'+esc(it.id)+'|'+esc(s.id)+'">'+esc(it.n)+' \u00b7 '+(v===null?'blank':v)+' / '+it.mx+(function(){var ax=gbAdd(it.id,s.id); return ax?' <span class="mute">('+(ax.f===null||ax.f===undefined?'was blank':r2(ax.f)+' + '+gbAddSum(ax))+')</span>':'';})()+(stBonusItem(it,s)?' <span class="mute">+'+stBonusItem(it,s)+' from stamps</span>':'')+'</button>');});});
   return ch.length?'<div class="mute">Scores \u00b7 tap one to change it</div><div style="margin-bottom:10px">'+ch.join('')+'</div>':'';
 }
 function semBreak(s){
@@ -2017,7 +2073,7 @@ function totalsTableHtml(){
   var body=sts.map(function(s){
     var x=t[s.id], open=expanded===s.id, cells='';
     if(G&&T){var g=gradeOf(s,T), rz=ttRaised(s,T);
-      cells=GW.map(function(w){var c=g.c[w[0]], td=ttPart(c); if(w[0]==='e'&&rz)td=td.replace('</td>',' <span class="rzm" title="Raised">+'+rz+'</span></td>'); return td;}).join('')+'<td>'+ttGrade(g.r,g.full)+'</td>';}
+      cells=GW.map(function(w){var c=g.c[w[0]], td=ttPart(c); if(w[0]==='e'&&rz)td=td.replace('</td>',' <span class="rzm" title="Raised">+'+rz+'</span></td>'); if(w[0]==='e'&&c&&c.sb)td=td.replace('</td>',' <span class="sbm" title="Added from stamp points">+'+c.sb+' stamps</span></td>'); return td;}).join('')+'<td>'+ttGrade(g.r,g.full)+'</td>';}
     else if(G){var f=finalOf(s); cells=f.terms.map(function(g){return '<td>'+ttGrade(g.r,g.full)+'</td>';}).join('')+'<td>'+ttGrade(f.v,f.full)+'</td>';}
     else {var pdn=partOf(s,T).length, dn=clsDays(s,T), low=dn&&pdn/dn<0.5, ad=attDaysS(s.id,s.blk,T), asc=ad?attScore(s.id,s.blk,T):0;
       cells='<td'+(low?' class="lowc"':'')+'><b>'+pdn+'</b>'+(dn?'<span class="mute">/'+dn+'</span>':'')+'</td>'+(!ad?'<td class="mute">\u2013</td>':'<td'+(asc/ad<0.5?' class="lowc"':'')+'><b>'+asc+'</b><span class="mute">/'+ad+'</span></td>');}
@@ -3518,6 +3574,7 @@ function gradeOf(s,t,sj){
     GB_C.forEach(function(c){var its=gbItemsS(s,t,c[0],sj), got=0, max=0, n=0;
       its.forEach(function(it){max+=it.mx; var v=gbScore(it.id,s.id); if(v!==null){got+=v;n++;}});
       C[c[0]]={got:r2(got),max:r2(max),n:n,k:its.length};});
+    var sb=stBonus(s,t,sj); if(sb&&C.e){C.e.got=r2(C.e.got+sb.add); C.e.sb=sb.add;}
     var u=stampsOn()?gpUse():'d', og=0, om=0, pv=null, pd=null, cd=0, pm=0, cps=cpSrc();
     if(cps==='m'){var oi=gbItemsS(s,t,'o',sj), on=0; oi.forEach(function(it){om+=it.mx; var v=gbScore(it.id,s.id); if(v!==null){og+=v;on++;}}); C.o={got:r2(og),max:r2(om),pts:null,pm:0,days:null,cd:0,man:true,n:on,k:oi.length};}
     else {
@@ -3965,7 +4022,7 @@ function recTerm(doc,rows,T,blk,sj){
 function ecStripCache(xml){
   return xml.replace(/<c\b([^>]*?)>(<f\b[^>]*\/>|<f\b[^>]*>[\s\S]*?<\/f>)(?:<v\b[^>]*\/>|<v\b[^>]*>[\s\S]*?<\/v>)<\/c>/g,function(m,a,f){return '<c'+a.replace(/\s+t="[^"]*"/,'')+'>'+f+'</c>';});
 }
-function gbScoreFor(it,s){var v=gbScore(it.id,s.id); if(v!==null)return v; return null;}
+function gbScoreFor(it,s){var v=gbScore(it.id,s.id); if(v!==null)return r2(v+stBonusItem(it,s)); return null;}
 function recClearSheet(doc){
   ['D3','D4','D5','D6','E3','E4','E5','E6'].forEach(function(a){ecVal(doc,a,null);});
   for(var r=REC_MALE;r<REC_MALE+REC_MAX;r++)recClearRow(doc,r);
@@ -4286,15 +4343,18 @@ function stCapOn(){return !!config.stCapOn;}
 function stCap(){var n=Number(config.stCap); return n>0?n:10;}
 function stValCard(){
   var on=stCapOn();
-  return '<div class="usew" style="display:block" id="stval"><b>Value of stamp points</b><div class="mute" style="margin-bottom:6px">Used when you raise a score with a student\u2019s points (tap a name in Totals \u2192 Grades \u2192 Raise a grade). A new value counts for new uses only; scores already raised keep the value they were raised with.</div>'+
+  return '<div class="usew" style="display:block" id="stval"><b>Value of stamp points</b><div class="mute" style="margin-bottom:6px">Used when stamp points are added to scores: by themselves (below), or when you raise a score (tap a name in Totals \u2192 Grades \u2192 Raise a grade).</div>'+
     '<div class="flex" style="align-items:center;gap:8px"><input type="number" id="strate" min="0.1" max="100" step="0.1" style="max-width:90px" value="'+stRate()+'" aria-label="Stamp points per score point"><span id="stratel">stamp point'+(stRate()===1?'':'s')+' = 1 score point</span></div>'+
     '<label class="opt" style="margin-top:10px"><input type="checkbox" id="stcapon"'+(on?' checked':'')+'>Limit how much stamps can add</label>'+
     (on?'<label for="stcap" style="margin-top:6px">Most score points stamps can add, per student per term</label><input type="number" id="stcap" min="1" max="1000" step="1" style="max-width:90px" value="'+stCap()+'">':'')+
+    '<label class="opt" style="margin-top:12px"><input type="checkbox" id="stauto"'+(config.stAuto&&gpUse()==='d'?' checked':'')+(gpUse()!=='d'?' disabled':'')+'><b>Add stamp points to the major exam by themselves</b></label>'+
+    '<div class="mute" style="margin:2px 0 0">Each term\u2019s stamps go onto that term\u2019s major exam, in whole points at the value above'+(on?' and within the limit':'')+', never above the highest score, and only for students who took the exam. The exam score itself stays as checked; Totals, the student record, the lookup page and the class record show exam + stamps.'+(gpUse()!=='d'?' <b>Not available while stamps count in class participation.</b>':'')+'</div>'+
   '</div>';
 }
 function bindStVal(){
   var r=$('#strate'); if(r)r.onchange=function(){var n=Math.round(Number(r.value)*100)/100; if(!(n>0)||n>100){toast('Enter a value above 0');r.value=stRate();return;} saveConfig({stRate:n}); var lb=$('#stratel'); if(lb)lb.textContent='stamp point'+(n===1?'':'s')+' = 1 score point'; logEv('settings','Stamp point value set: '+n+' stamp point'+(n===1?'':'s')+' = 1 score point'); render();};
   var c=$('#stcapon'); if(c)c.onchange=function(){saveConfig({stCapOn:c.checked}); logEv('settings',c.checked?'Limit on score points from stamps turned on ('+stCap()+' per term)':'Limit on score points from stamps turned off'); render();};
+  var sa=$('#stauto'); if(sa)sa.onchange=function(){saveConfig({stAuto:sa.checked}); logEv('settings',sa.checked?'Stamp points now go onto the major exam by themselves':'Stamp points no longer go onto the major exam by themselves'); render();};
   var n=$('#stcap'); if(n)n.onchange=function(){var v=Math.round(Number(n.value)); if(!(v>=1)){toast('Enter 1 or more');n.value=stCap();return;} saveConfig({stCap:v}); logEv('settings','Most score points from stamps per term: '+v);};
 }
 
@@ -4325,16 +4385,161 @@ function rzPlan(s){
   var room=Math.max(0,it.mx-base), add=null, after=null, a;
   for(a=0;a<=Math.ceil(room);a++){var v=Math.min(it.mx,r2(base+a)), g=rzSim(s,t,it.id,v); if(g.r!==null&&g.r<=tg+1e-9){add=r2(v-base); after=g; break;}}
   P.room=room; P.add=add; P.after=after; P.best=room>0?rzSim(s,t,it.id,it.mx):now;
-  var x=totals()[s.id]||{sum:0,used:0}, avail=overall(s,x.sum,x.used), rate=stRate();
+  var x=totals()[s.id]||{sum:0,used:0}, avail=Math.max(0,r2(overall(s,x.sum,x.used)-stAutoUsed(s))), rate=stRate();
   P.avail=avail; P.rate=rate;
-  P.capLeft=stCapOn()?Math.max(0,r2(stCap()-rzUsedInTerm(s,t))):null;
+  P.capLeft=stCapOn()?Math.max(0,r2(stCap()-rzUsedInTerm(s,t)-((stBonus(s,t)||{}).add||0))):null;
   var byPts=Math.floor(avail/rate+1e-9), lim=Math.min(byPts,Math.floor(room+1e-9));
   if(P.capLeft!==null)lim=Math.min(lim,Math.floor(P.capLeft+1e-9));
   P.lim=Math.max(0,lim);
   if(add!==null&&add>0&&add>P.lim&&P.lim>0)P.part=rzSim(s,t,it.id,r2(base+P.lim));
   return P;
 }
-function rzCell(c,w){if(!c)return '\u2013'; if(!(c.max>0))return '<span class="mute">'+(c.ex?'left out':'none yet')+'</span>'; return r2(c.got)+'/'+r2(c.max)+'<div class="sub">'+r2(c.w)+' of '+w+'</div>';}
+/* ===== stamp points added to the major exam by themselves =====
+   Nothing is written to the exam score: the grade uses exam + stamps, so the raw score always stays as checked.
+   Whole score points only, from stamps earned in the same term, within the per-term limit and the exam's maximum,
+   and only when the student has an exam score. Off whenever stamps already count in class participation. */
+function stAutoOn(){return !!config.stAuto&&stampsOn()&&gpUse()==='d';}
+function stBonus(s,t,sj){
+  if(!stAutoOn())return null;
+  sj=sj||sjCur();
+  var main=subjects().filter(function(x){return sjTakes(x.id,s.blk||'');})[0]; if(!main||main.id!==sj)return null;
+  return memo('sb'+s.id+'|'+t+'|'+sj,function(){
+    var its=gbItemsS(s,t,'e',sj).filter(function(it){return gbScore(it.id,s.id)!==null;}); if(!its.length)return null;
+    var pool=ptsIn(s,t), rate=stRate(), want=Math.floor(pool/rate+1e-9);
+    if(stCapOn())want=Math.min(want,Math.max(0,Math.floor(stCap()-rzUsedInTerm(s,t)+1e-9)));
+    var per={}, tot=0;
+    its.forEach(function(it){var room=Math.max(0,Math.floor(it.mx-gbScore(it.id,s.id)+1e-9)), a=Math.min(room,want-tot); if(a>0){per[it.id]=a; tot+=a;}});
+    return tot>0?{add:tot,per:per,used:r2(tot*rate),pool:pool}:null;
+  });
+}
+function stAutoUsed(s){var n=0; TK.forEach(function(t){var b=stBonus(s,t); if(b)n+=b.used;}); return r2(n);}
+function stBonusItem(it,s){if(!it||it.c!=='e')return 0; var b=stBonus(s,it.t,it.sj); return b&&b.per[it.id]?b.per[it.id]:0;}
+
+/* ===== the same score for several students at once ===== */
+var GBS={v:'',w:'b',last:null};
+function gbSameHtml(it,b,nb,n){
+  return '<div class="gbsame"><b>Same score for several</b><div class="flex" style="align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap">'+
+    '<input type="number" id="gbsv" min="0" max="'+it.mx+'" step="any" inputmode="decimal" placeholder="Score" style="max-width:90px" value="'+esc(GBS.v)+'" aria-label="Score to give">'+
+    '<select id="gbsw" aria-label="Give it to"><option value="b"'+(GBS.w!=='a'?' selected':'')+'>to the '+nb+' still blank</option><option value="a"'+(GBS.w==='a'?' selected':'')+'>to everyone in '+esc(b||'this group')+' ('+n+')</option></select>'+
+    '<button class="btn '+(armed==='gbsame'?'danger':'ghost')+'" id="gbsgo">'+(armed==='gbsame'?'Sure? Replace '+n+' scores':'Give this score')+'</button></div>'+
+    (GBS.last&&GBS.last.id===it.id?'<div class="mute" style="margin-top:6px">Gave '+GBS.last.v+' to '+GBS.last.n+(GBS.last.skip?' ('+GBS.last.skip+' raised score'+(GBS.last.skip===1?'':'s')+' left as they are)':'')+'. <button class="btn ghost" style="padding:3px 10px" id="gbsun">Undo</button></div>':'')+'</div>';
+}
+function gbSame(){
+  var it=gbList().filter(function(x){return x.id===gbOpen;})[0]; if(!it||!db)return;
+  var p=gbParse(it,GBS.v); if(!p.ok||p.v===null){toast('Enter a score from 0 to '+it.mx);return;}
+  var mem=gbMembers(gbBlock(),it,true), o={s:{}}, prev={}, n=0, skip=0;
+  mem.forEach(function(s){var old=gbScore(it.id,s.id);
+    if(GBS.w!=='a'&&old!==null)return;
+    if(GBS.w==='a'&&gbAdd(it.id,s.id)){skip++;return;}
+    if(old===p.v)return;
+    prev[s.id]=old; o.s[s.id]=p.v; gbLogAdd(it.id,s.id,old,p.v); n++;});
+  if(!n){toast(skip?'Only raised scores are left; change those one by one':'Nothing to change');return;}
+  var m=GB.sc[it.id]||(GB.sc[it.id]={}); Object.keys(o.s).forEach(function(k){m[k]=p.v;}); GB.pend[it.id]=1; fresh();
+  var gid=it.id; db.raw.merge('gbs',gid,o).then(function(){gbOk(gid);}).catch(function(e){gbFail(gid,e,'Scores');});
+  GBS.last={id:gid,prev:prev,n:n,v:p.v,skip:skip}; toast('Gave '+p.v+' to '+n+' student'+(n===1?'':'s')); render();
+}
+function gbSameUndo(){
+  var L=GBS.last; if(!L||!db)return; var o={s:{}}, m=GB.sc[L.id]||(GB.sc[L.id]={});
+  Object.keys(L.prev).forEach(function(sid){var v=L.prev[sid]; o.s[sid]=v===null?db.del():v; if(v===null)delete m[sid]; else m[sid]=v; gbLogAdd(L.id,sid,L.v,v);});
+  GB.pend[L.id]=1; fresh(); db.raw.merge('gbs',L.id,o).then(function(){gbOk(L.id);}).catch(function(e){gbFail(L.id,e,'Scores');});
+  toast('Back as they were'); GBS.last=null; render();
+}
+
+/* ===== how an item is scored: typed, scanned card + typed score, or printed answer sheets ===== */
+function gbHow(it){var h=(GB.items[it.id]||{}).hw; if(h==='t'||h==='s'||h==='o')return h; return omOf(it)?'o':'t';}
+function gbHowHtml(it){
+  var hw=gbHow(it), om=omOf(it);
+  var tip={t:'Type each score in the list below and press Enter to go to the next name.',
+    s:'For papers you checked yourself: scan the student card clipped to each paper, then key in the score. Any order, any block.',
+    o:'The app reads the shaded bubbles on printed answer sheets and scores them by itself. It also gives item analysis.'}[hw];
+  return '<div class="hwq"><b>How will you score this?</b><div class="bdseg" role="group" aria-label="How will you score this">'+
+    [['t','Type in the list'],['s','Scan cards, type scores'],['o','Check answer sheets']].map(function(x){return '<button data-gbhw="'+x[0]+'" class="'+(hw===x[0]?'on':'')+'" aria-pressed="'+(hw===x[0])+'">'+x[1]+'</button>';}).join('')+'</div>'+
+    '<p class="mute" style="margin:6px 0 0">'+tip+'</p>'+
+    (hw==='s'?'<div class="flex" style="margin-top:8px"><button class="btn" id="gbscan">Scan cards</button></div>':'')+
+    (hw==='o'&&!om?'<div class="note" style="margin-top:8px">This '+GB_ONE[it.c]+' is not set up for answer sheets yet. <button class="btn ghost" style="padding:3px 10px;margin-top:6px" id="gbomon">Set up answer sheets</button></div>':'')+'</div>';
+}
+function gbIaBtn(it){
+  if(omOf(it)&&Object.keys(GB.res[it.id]||{}).length)return '<button class="btn ghost" data-ia="'+esc(it.id)+'">Item analysis</button>';
+  return '<button class="btn ghost" id="gbia0" style="opacity:.55">Item analysis</button>';
+}
+function bindGbHow(app){
+  Array.prototype.forEach.call(app.querySelectorAll('[data-gbhw]'),function(b){b.onclick=function(){
+    var k=b.getAttribute('data-gbhw'), id=gbOpen; if(!id||!db)return;
+    GB.items[id]=Object.assign({},GB.items[id],{hw:k}); fresh(); render();
+    db.raw.merge('gbi',id,{hw:k}).catch(function(e){toast('Not saved ('+((e&&e.code)||'error')+')');});};});
+  var on=$('#gbomon'); if(on)on.onclick=function(){var id=gbOpen; gbEditForm(id); if(gbForm&&gbForm.om)gbForm.om.on=true; gbOpen=null; render();};
+  var i0=$('#gbia0'); if(i0)i0.onclick=function(){toast('Item analysis needs answer sheets checked here: it looks at each student\u2019s answer to each question. Choose \u201cCheck answer sheets\u201d above.');};
+  var sv=$('#gbsv'); if(sv)sv.oninput=function(){GBS.v=sv.value; if(armed==='gbsame'){armed=null; var g=$('#gbsgo'); if(g){g.className='btn ghost'; g.textContent='Give this score';}}};
+  var sw=$('#gbsw'); if(sw)sw.onchange=function(){GBS.w=sw.value; armed=null; render();};
+  var sg=$('#gbsgo'); if(sg)sg.onclick=function(){if(GBS.w==='a')confirmThen('gbsame',gbSame); else gbSame();};
+  var su=$('#gbsun'); if(su)su.onclick=gbSameUndo;
+}
+
+/* ===== Raise a grade: the ways to reach the grade, best first ===== */
+/* the grade with several scores changed at once; nothing is saved */
+function rzSimMany(s,t,ch){
+  var keep=[], g;
+  Object.keys(ch).forEach(function(id){var m=GB.sc[id]||(GB.sc[id]={}); keep.push([id,Object.prototype.hasOwnProperty.call(m,s.id),m[s.id]]); m[s.id]=ch[id];});
+  fresh();
+  try{g=gradeOf(s,t);}finally{keep.forEach(function(k){var m=GB.sc[k[0]]; if(k[1])m[s.id]=k[2]; else delete m[s.id];}); fresh();}
+  return g;
+}
+/* the lowest whole score on one item that reaches the grade (grades only get better as a score goes up) */
+function rzNeed(s,t,it,tg){
+  var cur=gbScore(it.id,s.id), lo=cur===null?0:Math.ceil(cur), hi=Math.floor(it.mx), ch={};
+  ch[it.id]=hi; var top=rzSimMany(s,t,ch); if(top.r===null||top.r>tg+1e-9)return {ok:false,best:top};
+  while(lo<hi){var mid=(lo+hi)>>1; ch[it.id]=mid; var g=rzSimMany(s,t,ch); if(g.r!==null&&g.r<=tg+1e-9)hi=mid; else lo=mid+1;}
+  ch[it.id]=hi; return {ok:true,v:hi,g:rzSimMany(s,t,ch)};
+}
+function rzWays(s,t,tg){
+  var items=rzItemsFor(s,t), out=[];
+  items.forEach(function(it){
+    var cur=gbScore(it.id,s.id), r=rzNeed(s,t,it,tg);
+    if(r.ok){if(cur!==null&&r.v<=cur)return; out.push({it:it,cur:cur,v:r.v,g:r.g,miss:cur===null,cost:(r.v-(cur||0))/it.mx});}
+  });
+  out.sort(function(a,b){return (b.miss-a.miss)||(a.cost-b.cost);});
+  var combo=null;
+  if(!out.length){
+    /* no single score is enough: missing work first, then the most grade per point, each at full marks */
+    var gain=items.filter(function(it){var v=gbScore(it.id,s.id); return v===null||v<it.mx;}).map(function(it){
+      var v=gbScore(it.id,s.id), ch={}; ch[it.id]=it.mx; var g=rzSimMany(s,t,ch), now=gradeOf(s,t);
+      return {it:it,cur:v,miss:v===null,d:(now.r!==null&&g.r!==null?(now.r-g.r)/Math.max(1,it.mx-(v||0)):0)};
+    }).sort(function(a,b){return (b.miss-a.miss)||(b.d-a.d);});
+    var ch={}, steps=[];
+    for(var i=0;i<gain.length;i++){ch[gain[i].it.id]=gain[i].it.mx; steps.push(gain[i]); var g=rzSimMany(s,t,ch); if(g.r!==null&&g.r<=tg+1e-9){combo={steps:steps,g:g}; break;}}
+    if(!combo&&steps.length)combo={steps:steps,g:rzSimMany(s,t,ch),no:true};
+  }
+  return {ways:out.slice(0,6),combo:combo};
+}
+function rzWaysHtml(s,t,tg){
+  var W=rzWays(s,t,tg), sid=esc(s.id);
+  var h='<div class="rzw"><b>Ways to reach '+tg.toFixed(2)+'</b>';
+  if(W.ways.length){
+    h+=W.ways.map(function(w){
+      var lab=w.miss?'Submit missing <b>'+esc(w.it.n)+'</b>: needs '+w.v+'/'+w.it.mx:(w.it.c==='e'?'Retake <b>'+esc(w.it.n)+'</b>':'<b>'+esc(w.it.n)+'</b>')+(w.miss?'':': needs '+w.v+'/'+w.it.mx+' (now '+w.cur+')');
+      return '<div class="rzwr"><span>'+lab+' \u2192 '+fmtR(w.g.r)+'</span><button class="btn ghost" data-rzput="'+sid+'|'+esc(w.it.id)+'|'+w.v+'">Set '+w.v+'</button></div>';}).join('');
+  } else if(W.combo&&!W.combo.no){
+    h+='<p class="mute" style="margin:4px 0">No single score is enough. Together, at full marks:</p>'+W.combo.steps.map(function(x){return '<div class="rzwr"><span>'+(x.miss?'Submit missing ':'')+'<b>'+esc(x.it.n)+'</b>: '+x.it.mx+'/'+x.it.mx+(x.cur!==null?' (now '+x.cur+')':'')+'</span><button class="btn ghost" data-rzput="'+sid+'|'+esc(x.it.id)+'|'+x.it.mx+'">Set '+x.it.mx+'</button></div>';}).join('')+
+      '<p class="mute" style="margin:4px 0 0">That gives '+fmtR(W.combo.g.r)+'.</p>';
+  } else h+='<p class="mute" style="margin:4px 0 0">'+tg.toFixed(2)+' cannot be reached in the '+TN[t]+' even with full marks on everything'+(W.combo?' (that gives '+fmtR(W.combo.g.r)+')':'')+'.</p>';
+  return h+'</div>';
+}
+/* set one score from Raise a grade, kept with the score before it so it can be undone */
+function rzPut(sid,id,v){
+  if(!db){toast('Saving is not available in this view');return;}
+  var s=students().filter(function(x){return x.id===sid;})[0], it=gbList().filter(function(x){return x.id===id;})[0]; if(!s||!it)return;
+  var p=gbParse(it,v); if(!p.ok||p.v===null){toast('Enter a score from 0 to '+it.mx);return;}
+  var cur=gbScore(id,sid); if(cur===p.v){toast('Already '+p.v);return;}
+  var ts=Date.now(), prev=gbAdd(id,sid), step={a:r2(p.v-(cur||0)),u:0,r:0,at:ts,aw:'',set:1}, rec=prev?{f:prev.f,h:prev.h.concat([step])}:{f:cur,h:[step]};
+  var w={s:{},x:{}}; w.s[sid]=p.v; w.x[sid]=rec;
+  var m=GB.sc[id]||(GB.sc[id]={}); m[sid]=p.v; (GB.x[id]||(GB.x[id]={}))[sid]=rec; GB.pend[id]=1; fresh();
+  db.raw.merge('gbs',id,w).then(function(){gbOk(id);}).catch(function(e){gbFail(id,e);});
+  var t=rzState(s).t, g=gradeOf(s,t);
+  logEv('score',TN[t]+' '+it.n+' of '+s.name+' set '+(cur===null?'blank':cur)+' \u2192 '+p.v+' in Raise a grade; grade now '+fmtR(g.r),sid);
+  toast(it.n+': '+(cur===null?'blank':cur)+' \u2192 '+p.v+' \u00b7 grade '+fmtR(g.r)); render();
+}
+
+function rzCell(c,w){if(!c)return '\u2013'; if(!(c.max>0))return '<span class="mute">'+(c.ex?'left out':'none yet')+'</span>'; return r2(c.got)+'/'+r2(c.max)+'<div class="sub">'+r2(c.w)+' of '+w+(c.sb?' \u00b7 incl. +'+c.sb+' from stamps':'')+'</div>';}
 function rzBody(s){
   var P=rzPlan(s), st=rzState(s), sid=esc(s.id), h='';
   h+='<div class="rzterms" role="group" aria-label="Term">'+TK.map(function(k){var g=gradeOf(s,k); return '<button class="'+(k===P.t?'on':'')+'" data-rzt="'+sid+'|'+k+'" aria-pressed="'+(k===P.t)+'">'+TN[k]+'<span>'+(g.r!==null?fmtR(g.r)+(g.full?'':' so far'):'\u2013')+'</span></button>';}).join('')+'</div>';
@@ -4343,16 +4548,18 @@ function rzBody(s){
     '<div><label for="rztg_'+sid+'">Grade to reach</label><input type="number" id="rztg_'+sid+'" data-rztg="'+sid+'" min="1" max="5" step="0.01" value="'+(st.tgs!==undefined?esc(st.tgs):P.tg.toFixed(2))+'"></div></div>';
   var ax=gbAdd(P.it.id,s.id);
   if(ax){var su=ax.h.reduce(function(p,e){return p+(Number(e.u)||0);},0);
-    h+='<div class="note" style="margin:8px 0">'+esc(P.it.n)+' was raised: <b>'+r2(ax.f)+' + '+gbAddSum(ax)+'</b>'+(su?' using '+r2(su)+' stamp point'+(su===1?'':'s'):'')+' \u00b7 '+esc(fmt(ax.h[ax.h.length-1].at))+
+    h+='<div class="note" style="margin:8px 0">'+esc(P.it.n)+(ax.f===null||ax.f===undefined?' was blank, set to <b>'+gbScore(P.it.id,s.id)+'</b>':' was raised: <b>'+r2(ax.f)+' + '+gbAddSum(ax)+'</b>')+(su?' using '+r2(su)+' stamp point'+(su===1?'':'s'):'')+' \u00b7 '+esc(fmt(ax.h[ax.h.length-1].at))+
       ' <button class="btn ghost" style="padding:4px 10px;margin-left:6px" data-rzundo="'+esc(P.it.id)+'|'+sid+'">'+(armed==='rzu'+P.it.id+s.id?'Tap again to undo':'Undo')+'</button></div>';}
-  if(P.err)return h+'<p class="mute">'+esc(P.err)+'</p>';
+  var typ='<div class="rzput"><label for="rzv_'+sid+'">Or type a new score for '+esc(P.it.n)+' (out of '+P.it.mx+')</label><div class="flex" style="gap:8px"><input type="number" id="rzv_'+sid+'" min="0" max="'+P.it.mx+'" step="any" inputmode="decimal" style="max-width:100px" value="'+(st.tv!==undefined?esc(st.tv):'')+'"><button class="btn ghost" data-rzputv="'+sid+'|'+esc(P.it.id)+'">Save score</button></div></div>';
+  var ways=(P.now&&P.now.r!==null&&P.now.r>P.tg+1e-9)?rzWaysHtml(s,P.t,P.tg):'';
+  if(P.err)return h+'<p class="mute">'+esc(P.err)+'</p>'+typ+ways;
   var A=P.after||P.best, show=P.add===null?P.best:P.after;
   h+='<table class="gb rzt"><thead><tr><th></th><th>Now</th><th>'+(P.add===null?'At full marks':'After')+'</th></tr></thead><tbody>'+GW.map(function(w){var c0=P.now.c[w[0]], c1=show.c[w[0]], ch=c0&&c1&&c0.got!==c1.got;
       return '<tr'+(ch?' class="rzch"':'')+'><td>'+w[1]+'</td><td>'+rzCell(c0,w[2])+'</td><td>'+rzCell(c1,w[2])+'</td></tr>';}).join('')+
     '<tr class="gtot"><td>'+(P.now.full?'Grade':'Grade so far')+'</td><td>'+gradeCell(P.now.r,P.now.full)+'<div class="sub">'+(P.now.pct===null?'':P.now.pct+'%')+'</div></td><td>'+gradeCell(show.r,show.full)+'<div class="sub">'+(show.pct===null?'':show.pct+'%')+'</div></td></tr></tbody></table>';
   if(!P.now.full)h+='<p class="mute" style="margin:6px 0 0">The '+TN[P.t]+' still lacks some parts, so this is worked out on the grade so far.</p>';
-  if(P.now.r<=P.tg+1e-9){return h+'<p style="margin:8px 0 0"><b>Already at '+fmtR(P.now.r)+'</b>, which reaches '+P.tg.toFixed(2)+'.</p>';}
-  if(P.add===null)return h+'<p style="margin:8px 0 0"><b>'+P.tg.toFixed(2)+' cannot be reached with '+esc(P.it.n)+' alone.</b> Full marks ('+P.it.mx+') gives '+fmtR(P.best.r)+'. Pick another score to raise, or a lower target.</p>';
+  if(P.now.r<=P.tg+1e-9){return h+'<p style="margin:8px 0 0"><b>Already at '+fmtR(P.now.r)+'</b>, which reaches '+P.tg.toFixed(2)+'.</p>'+typ;}
+  if(P.add===null)return h+'<p style="margin:8px 0 0"><b>'+P.tg.toFixed(2)+' cannot be reached with '+esc(P.it.n)+' alone.</b> Full marks ('+P.it.mx+') gives '+fmtR(P.best.r)+'.</p>'+ways+typ;
   var cost=r2(P.add*P.rate);
   h+='<p style="margin:8px 0 4px"><b>Needs +'+P.add+'</b> on '+esc(P.it.n)+' ('+P.base+' \u2192 '+r2(P.base+P.add)+' of '+P.it.mx+') to reach <b>'+fmtR(P.after.r)+'</b>.</p>';
   var acts=[];
@@ -4363,7 +4570,7 @@ function rzBody(s){
     else h+='<p class="mute" style="margin:0 0 6px">'+(P.capLeft===0?'This term\u2019s limit on score points from stamps is used up.':'Not enough stamp points for even +1.')+'</p>';
   }
   acts.push('<button class="btn ghost" data-rzset="'+sid+'|'+P.add+'">Raise to '+r2(P.base+P.add)+' without stamps</button>');
-  return h+'<div class="flex" style="gap:8px">'+acts.join('')+'</div>';
+  return h+'<div class="flex" style="gap:8px">'+acts.join('')+'</div>'+ways+typ;
 }
 function rzHtml(s){return '<div class="rzbox" id="rz_'+esc(s.id)+'">'+rzBody(s)+'</div>';}
 function rzRedraw(sid){var el=document.getElementById('rz_'+sid), s=students().filter(function(x){return x.id===sid;})[0]; if(el&&s){el.innerHTML=rzBody(s); bindRz(el);}}
@@ -4388,13 +4595,13 @@ function rzApply(sid,add,useSt){
 }
 function rzUndo(id,sid){
   var x=gbAdd(id,sid), it=GB.items[id]||{}; if(!x||!db)return;
-  var cur=gbScore(id,sid), nv=cur===null?x.f:Math.max(0,r2(cur-gbAddSum(x))), w={s:{},x:{}};
-  w.s[sid]=nv; w.x[sid]=db.del();
+  var cur=gbScore(id,sid), blank=x.f===null||x.f===undefined, nv=blank?null:(cur===null?x.f:Math.max(0,r2(cur-gbAddSum(x)))), w={s:{},x:{}};
+  w.s[sid]=blank?db.del():nv; w.x[sid]=db.del();
   var p=Promise.resolve(); x.h.forEach(function(e){if(e.aw)p=p.then(function(){return awDel(e.aw).catch(function(){});});});
   p.then(function(){
-    var m=GB.sc[id]||(GB.sc[id]={}); m[sid]=nv; if(GB.x[id])delete GB.x[id][sid]; GB.pend[id]=1; fresh();
+    var m=GB.sc[id]||(GB.sc[id]={}); if(nv===null)delete m[sid]; else m[sid]=nv; if(GB.x[id])delete GB.x[id][sid]; GB.pend[id]=1; fresh();
     return db.raw.merge('gbs',id,w).then(function(){gbOk(id);});
-  }).then(function(){var r=roster[sid]; logEv('undo','Undid the raise of '+(it.n||'a score')+' for '+(r?r.name:sid)+': back to '+nv+(x.h.some(function(e){return e.u>0;})?', stamp points returned':''),sid); toast('Back to '+nv); render();})
+  }).then(function(){var r=roster[sid]; logEv('undo','Undid the raise of '+(it.n||'a score')+' for '+(r?r.name:sid)+': back to '+(nv===null?'blank':nv)+(x.h.some(function(e){return e.u>0;})?', stamp points returned':''),sid); toast('Back to '+(nv===null?'blank':nv)); render();})
    .catch(function(e){gbFail(id,e);});
 }
 function bindRz(root){
@@ -4405,6 +4612,9 @@ function bindRz(root){
     el.oninput=go;});
   Array.prototype.forEach.call(root.querySelectorAll('[data-rzuse]'),function(b){b.onclick=function(){var p=b.getAttribute('data-rzuse').split('|'); rzApply(p[0],p[1],true);};});
   Array.prototype.forEach.call(root.querySelectorAll('[data-rzset]'),function(b){b.onclick=function(){var p=b.getAttribute('data-rzset').split('|'); rzApply(p[0],p[1],false);};});
+  Array.prototype.forEach.call(root.querySelectorAll('[data-rzput]'),function(b){b.onclick=function(){var p=b.getAttribute('data-rzput').split('|'); rzPut(p[0],p[1],p[2]);};});
+  Array.prototype.forEach.call(root.querySelectorAll('[data-rzputv]'),function(b){b.onclick=function(){var p=b.getAttribute('data-rzputv').split('|'), el=document.getElementById('rzv_'+p[0]); if(el){(RZ[p[0]]||(RZ[p[0]]={})).tv=undefined; rzPut(p[0],p[1],el.value);}};});
+  Array.prototype.forEach.call(root.querySelectorAll('[id^="rzv_"]'),function(el){el.oninput=function(){(RZ[el.id.slice(4)]||(RZ[el.id.slice(4)]={})).tv=el.value;};});
   Array.prototype.forEach.call(root.querySelectorAll('[data-rzundo]'),function(b){b.onclick=function(){var p=b.getAttribute('data-rzundo').split('|'); confirmThen('rzu'+p[0]+p[1],function(){rzUndo(p[0],p[1]);});};});
 }
 
@@ -4837,14 +5047,32 @@ function omSample(g,W,H,x,y,r){
 }
 /* how dark each pixel is, taken from its darkest colour: blue or red ink counts as dark as pencil */
 function omGray(img){var d=img.data, n=img.width*img.height, g=new Uint8Array(n); for(var i=0,j=0;i<n;i++,j+=4){var r=d[j],gg=d[j+1],b=d[j+2], m=r<gg?(r<b?r:b):(gg<b?gg:b), l=(r*77+gg*150+b*29)>>8; g[i]=(m*3+l)>>2;} return g;}
-/* how dark a box is: the average over a grid of points inside it, each straightened through the sheet's perspective */
-function omBox(g,W,H,Hm,cx,cy,bw,bh){
-  var t=0, n=0;
-  for(var a=0;a<4;a++)for(var b=0;b<5;b++){
-    var p=omMap(Hm,cx+(a-1.5)/4*bw*0.78,cy+(b-2)/5*bh*0.78), x=Math.round(p[0]), y=Math.round(p[1]);
-    if(x>=0&&y>=0&&x<W&&y<H){t+=g[y*W+x]; n++;}
+/* how dark a box is: the darkest eighth of a grid of points in its middle, each straightened through the sheet's perspective.
+   The darkest part, not the average, so a single pen line, a tick or a scribble counts as a mark just like a fully shaded box,
+   while the box's own printed outline is never reached. The light grey letter in every box is cancelled out by comparing boxes in a row. */
+function omBoxS(g,W,H,Hm,cx,cy,bw,bh){
+  var v=[], sm=new Array(77), a, b, n=0;
+  for(a=0;a<11;a++)for(b=0;b<7;b++){
+    var p=omMap(Hm,cx+((a+0.5)/11-0.5)*bw*0.62,cy+((b+0.5)/7-0.5)*bh*0.62), x=Math.round(p[0]), y=Math.round(p[1]), d=(x>=0&&y>=0&&x<W&&y<H)?255-g[y*W+x]:0;
+    sm[a*7+b]=d; v.push(d);
   }
-  return n?255-t/n:0;
+  v.sort(function(p,q){return q-p;});
+  var k=Math.max(1,Math.ceil(v.length*0.12)), t=0; for(n=0;n<k;n++)t+=v[n];
+  return {v:t/k,s:sm,md:v[v.length>>1]};
+}
+function omBox(g,W,H,Hm,cx,cy,bw,bh){return omBoxS(g,W,H,Hm,cx,cy,bw,bh).v;}
+/* what the ink in a box looks like: only ink much darker than the printed letters counts.
+   fill: covers a good part of the box; line: a stroke over most of its height (or width, a dash);
+   dot: a few points only; part: a short tick, or a stroke passing through a corner */
+function omShape(bx,ref,span){
+  var th=ref+Math.max(20,0.3*span), n=0, rows={}, cols={}, a, b;
+  for(a=0;a<11;a++)for(b=0;b<7;b++)if(bx.s[a*7+b]>=th){n++; rows[b]=1; cols[a]=1;}
+  var nr=Object.keys(rows).length, nc=Object.keys(cols).length;
+  if(!n)return '';                       /* nothing dark enough to judge: keep the reading as it is (a faint mark is asked about) */
+  if(n>=23)return 'fill';
+  if(nr>=5||nc>=8)return 'line';
+  if(n<=3&&nr<=2&&nc<=2)return 'dot';
+  return 'part';
 }
 function omRead(img,o){
   var W=img.width, H=img.height, g=omGray(img), L=omLayout(omVer(o)), q=omCorners(g,W,H,L);
@@ -4869,7 +5097,7 @@ function omRead(img,o){
   if(ver.c<o.c)return {ok:false,why:'fewch',ver:ver,q:q};
   L=omLayout(ver); var Hm=omH([[0,0],[L.W,0],[L.W,L.H],[0,L.H]],best.dst); if(!Hm)return {ok:false,why:'orientation',q:q};
   var sc=best.sc;
-  var D=L.b.map(function(r){return r.xs.map(function(x){return omBox(g,W,H,Hm,x,r.y,L.bw,L.bh);});});
+  var DS=L.b.map(function(r){return r.xs.map(function(x){return omBoxS(g,W,H,Hm,x,r.y,L.bw,L.bh);});}), D=DS.map(function(r){return r.map(function(x){return x.v;});});
   var IDV=L.id.x.map(function(x){return L.id.y.map(function(y){return omBox(g,W,H,Hm,x,y,L.id.bw,L.id.bh);});});
   /* Each row is judged against its own middle box, which is paper: light falling unevenly across a row,
      or a shadow over part of the sheet, does not make an empty box look shaded. */
@@ -4885,11 +5113,23 @@ function omRead(img,o){
     if((vals[ix[0]]-md)/span<0.11&&(vals[ix[0]]-mn)/span<0.3)return {a:'-',fl:0};
     var f=vals.map(function(v){return (v-mn)/span;}), f1=f[ix[0]], f2=f.length>1?f[ix[1]]:0;
     if(f2>=0.4&&f2>=0.55*f1)return {a:'*',fl:1,f:f,alt:ix.filter(function(i){return f[i]>=0.4;}).map(function(i){return lab[i];}).join('')};
-    if(f1<0.45)return {a:lab[ix[0]],fl:1,f:f};
+    /* a lighter mark still counts when nothing else in the row comes near it: a single pen line through the box */
+    if(f1<0.45&&!(f1>=0.30&&f2<=f1*0.30))return {a:lab[ix[0]],fl:1,f:f};
     return {a:lab[ix[0]],fl:0,f:f};
   }
   var ans=[], fl=[], extra=[];
-  D.forEach(function(r,i){var p=pick(r,OM_L);
+  /* the shape of each chosen mark: a dot is not an answer; a short tick or a stroke passing by is asked about */
+  var PK=D.map(function(r,i){var p=pick(r,OM_L), k1='';
+    if(p.a!=='-'){var ref=base(DS[i].map(function(x){return x.md;})), sh=function(L1){return omShape(DS[i][OM_L.indexOf(L1)],ref,span);};
+      if(p.a==='*'){var keep=String(p.alt||'').split('').filter(function(L1){return sh(L1)!=='dot';});
+        if(keep.length===1){k1=sh(keep[0]); p={a:keep[0],fl:k1==='part'?1:p.fl,f:p.f};} else if(!keep.length)p={a:'-',fl:0};}
+      else{k1=sh(p.a); if(k1==='dot'||k1==='part')p={a:p.a,fl:1,f:p.f,alt:p.alt};}}
+    p.k=k1; return p;});
+  /* single pen lines count by themselves only when this student answers with lines; on a sheet shaded fully,
+     a lone line is more likely a stray stroke and is asked about */
+  var nLn=PK.filter(function(p){return p.k==='line';}).length, nFl=PK.filter(function(p){return p.k==='fill';}).length, lineOK=nLn>=3&&nLn>=0.25*(nLn+nFl);
+  if(!lineOK)PK.forEach(function(p){if(p.k==='line'&&p.a!=='*'&&!p.fl)p.fl=1;});
+  D.forEach(function(r,i){var p=PK[i];
     if(i<o.n){var a=p.a, f=p.fl; if(OM_L.indexOf(a)>=o.c){f=1;} ans.push(a); if(f)fl.push({i:i,a:a,alt:p.alt||''});}
     else if(p.a!=='-')extra.push(i+1);});
   /* set: only the sets this exam uses count */
@@ -5712,6 +5952,7 @@ function gbFormSave(){
     if(om0&&om0.n!==om.n){var kk={}; Object.keys(om.keys).forEach(function(x){if(String(om.keys[x]).length===om.n)kk[x]=om.keys[x];}); om.keys=kk;}}
   var o={t:t,c:f.c,sj:ed?(ed.sj||'main'):sjCur(),n:n,mx:mx,day:day,b:tb,ts:ed?(Number(ed.ts)||Date.now()):Date.now()};
   if(om)o.om=om;
+  if(ed&&ed.hw)o.hw=ed.hw;
   db.raw.set('gbi',id,o).catch(function(e){toast('Not saved ('+((e&&e.code)||'error')+')');});
   GB.items[id]=o; fresh();
   logEv('grading',(ed?'Changed ':'Added ')+TN[t]+' '+GB_ONE[f.c]+' "'+n+'", out of '+mx+(tb.length?', '+tb.join(', '):', every block')+(day?', '+dayStr(day):''));
@@ -5735,8 +5976,7 @@ function gbSheet(id,b,t){
   var mem=gbMembers(b,it), enr=gbMembers(b,it,true), applies=(!it.b.length||it.b.indexOf(b)>=0)&&sjTakes(it.sj,b), st=gbStats(it,enr);
   var h='<div class="card"><div class="flex" style="justify-content:space-between"><button class="btn ghost" id="gbback">\u2190 All scores</button><span class="'+(GB.bad[id]?'syncbad':'mute')+'" id="gbsync">'+gbSyncText(id)+'</span></div>'+
     '<h2 style="margin-top:12px">'+esc(it.n)+'</h2><p class="mute" style="margin-top:-4px">'+esc(gbCatName(it.c,1))+(multiSj()?' \u00b7 '+esc(sjName(it.sj)):'')+' \u00b7 '+TN[it.t]+' \u00b7 '+(it.day?esc(dayStr(it.day)):'no date')+' \u00b7 out of <b>'+it.mx+'</b> \u00b7 '+(it.b.length?esc(it.b.join(', ')):'every block')+'</p>'+
-    '<div class="flex"><button class="btn" id="gbscan">Scan papers</button><button class="btn ghost" id="gbedit">Edit</button>'+(omOf(it)&&Object.keys(GB.res[it.id]||{}).length?'<button class="btn ghost" data-ia="'+esc(it.id)+'">Item analysis</button>':'')+'<button class="btn '+(armed==='gbdel'?'danger':'ghost')+'" id="gbdel">'+(armed==='gbdel'?'Sure? Delete it and its scores':'Delete')+'</button></div>'+
-    '<p class="mute" style="margin:8px 0 0">Scan papers: scan the student card clipped to each paper, key in the score, and go on to the next, in any order and from any block.</p></div>';
+    '<div class="flex"><button class="btn ghost" id="gbedit">Edit</button>'+gbIaBtn(it)+'<button class="btn '+(armed==='gbdel'?'danger':'ghost')+'" id="gbdel">'+(armed==='gbdel'?'Sure? Delete it and its scores':'Delete')+'</button></div>'+gbHowHtml(it)+'</div>';
   if(it.t!==t)return h+'<div class="card"><div class="empty">This belongs to the '+TN[it.t]+'.</div></div>';
   var q=gbQ.trim().toLowerCase(), rows;
   if(q){rows=students().filter(function(s){var bb=s.blk||''; return (!it.b.length||it.b.indexOf(bb)>=0)&&sjTakes(it.sj,bb)&&(s.name.toLowerCase().indexOf(q)>=0||String(s.sch||'').toLowerCase().indexOf(q)>=0);})
@@ -5744,15 +5984,15 @@ function gbSheet(id,b,t){
   else{if(!applies)return h+'<div class="card"><div class="empty">This '+GB_ONE[it.c]+' is not given to '+esc(b||'students with no block')+'. Pick another block above, or find a name below.</div><div class="sheettools"><input type="text" id="gbq" placeholder="Find a name or school ID, any block" value="'+esc(gbQ)+'" autocomplete="off"></div></div>'; rows=mem;}
   var blanks=enr.filter(function(s){return gbScore(id,s.id)===null;});
   if(gbOnlyBlank)rows=rows.filter(function(s){return gbScore(id,s.id)===null;});
-  h+=omCard(it,b);
+  if(gbHow(it)==='o')h+=omCard(it,b);
   h+='<div class="card"><div class="sheettools"><input type="text" id="gbq" placeholder="Find a name or school ID, any block" value="'+esc(gbQ)+'" autocomplete="off"><label class="opt" style="margin:0"><input type="checkbox" id="gbblank"'+(gbOnlyBlank?' checked':'')+'>Only those still blank</label></div>'+
     '<p class="mute" style="margin:0 0 6px" id="gbstat">'+gbStatText(st,enr.length)+'</p><p class="mute" style="margin:0 0 6px">Type a score and press Enter to go to the next name. Leave a box empty for no score yet.</p>';
   if(!rows.length)h+='<div class="empty">'+(q?'No student found':'Everyone here has a score')+'.</div>';
   h+=rows.map(function(s,i){var v=gbScore(id,s.id);
     return '<div class="row"><label class="nm" for="gs_'+esc(s.id)+'" style="margin:0;font-size:15px">'+esc(s.name)+(q?'<span class="sub">'+esc(s.blk||'No block')+'</span>':'')+(enrNote(s,it.day)?'<span class="sub">'+esc(enrNote(s,it.day))+(lateZero()?' \u00b7 counts as 0 if blank':' \u00b7 counts only if scored')+'</span>':'')+'</label><input class="tin'+(gbBad[s.id]?' bad':'')+'" id="gs_'+esc(s.id)+'" type="number" inputmode="decimal" min="0" max="'+it.mx+'" step="any" data-gs="'+esc(s.id)+'" data-gi="'+i+'" value="'+(v===null?'':v)+'" autocomplete="off"><span class="mute" style="min-width:40px">/ '+it.mx+'</span></div>';}).join('');
-  if(!q&&blanks.length&&blanks.length<enr.length)h+='<div class="flex" style="margin-top:10px"><button class="btn '+(armed==='gbzero'?'danger':'ghost')+'" id="gbzero">'+(armed==='gbzero'?'Sure? Give 0 to '+blanks.length:'Give 0 to the '+blanks.length+' still blank in '+esc(b||'this group'))+'</button></div>';
+  if(!q&&enr.length)h+=gbSameHtml(it,b,blanks.length,enr.length);
   h+='</div>';
-  if(!q)h+='<div class="card"><h2>Paste a column of scores</h2><p class="mute" style="margin-top:0">Copy the scores from a spreadsheet in the same order as the names of '+esc(b||'this group')+', one per line, and paste them here. An empty line leaves that student as they are.</p>'+
+  if(!q&&gbHow(it)==='t')h+='<div class="card"><h2>Paste a column of scores</h2><p class="mute" style="margin-top:0">Copy the scores from a spreadsheet in the same order as the names of '+esc(b||'this group')+', one per line, and paste them here. An empty line leaves that student as they are.</p>'+
     '<textarea id="gbpaste" style="min-height:110px">'+esc(gbPaste)+'</textarea><div class="flex" style="margin-top:8px"><button class="btn ghost" id="gbpgo">Fill in the scores</button></div></div>';
   return h;
 }
@@ -5929,7 +6169,7 @@ function gbPub(s){
       if(o.max>0&&o.man){var oi=gbItemsS(s,t,'o',sj.id); p.o={i:oi.map(function(it,i){var v=gbScore(it.id,s.id); return [i+1,(v===null?'\u2013':v)+'/'+it.mx];}),m:null,t:o.got,tm:o.max};}
       else if(o.max>0){var bb=[]; if(o.days!==null)bb.push(o.days+' of '+o.cd+' class days'); if(o.pts!==null)bb.push(o.pts+' of '+o.pm+' points'); p.o={i:[],t:bb.join(' + '),tm:null};}
       if(g.c.at.max>0)p.at={s:g.c.at.got,m:g.c.at.max};
-      var ex=gbItemsS(s,t,'e',sj.id)[0]; if(ex){var ev=gbScore(ex.id,s.id); p.e={s:ev===null?'\u2013':ev,m:ex.mx};}
+      var ex=gbItemsS(s,t,'e',sj.id)[0]; if(ex){var ev=gbScore(ex.id,s.id), eb=ev===null?0:stBonusItem(ex,s); p.e={s:ev===null?'\u2013':r2(ev+eb),m:ex.mx}; if(eb)p.e.b=eb;}
       if(g.pct!==null){if(g.full){p.g=g.pct+'%'; p.r=fmtR(g.r);} else p.g=g.pct+'% so far';}
       P[t]=p; any=true;
     });
@@ -6573,7 +6813,7 @@ function bind(){
     saveConfig(p); draft.link=null; draft.form=null; render();
   };
   var dcard=$('#dlcards'); if(dcard)dcard.onclick=function(){var fn='stamp-cards'+(blk?'-'+blk.replace(/[^A-Za-z0-9]+/g,'-'):'')+'.html'; lkReady().then(function(){return lkCodes(view());}).then(function(codes){save(fn,cardsHtml(codes));}).catch(lkFail);};
-  bindConn(app); bindHelp(app);
+  bindConn(app); bindHelp(app); if(gbOpen)bindGbHow(app);
 }
 function bindScores(app){
   bindOmr(app);
