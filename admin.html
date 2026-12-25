@@ -1234,7 +1234,7 @@ var grpLast={totalsg:'totals',setup:'roster',care:'fix'};
 function grpOf(t){for(var g in GROUPS){if(GROUPS[g].some(function(x){return x[0]===t;}))return g;} return null;}
 var blk='', pv=null, tq='';
 var loaded={roster:false,awards:false,config:false,imp:false}, slow=false, ready=false;
-var APP_VER='2026-12-25 v55', PST={ok:null,err:'',keep:null}, NOCOPY=false, UPD=null;
+var APP_VER='2026-12-25 v56', PST={ok:null,err:'',keep:null}, NOCOPY=false, UPD=null;
 var draft={rjoin:'',roster:'',rblk:null,link:null,form:null,csv:'',period:'',subj:undefined};
 var busy=false, usedraft='', useBusy=false, lastAw={};
 
@@ -5038,6 +5038,7 @@ function omCorners(g,W,H,L){
     if(fit>0.5)continue;   /* squares far too small or too big for the shape: QR code parts or print, not the corners */
     var sc=area*(1-Math.min(0.9,fit));
     if(!best||sc>best.sc)best={q:q.map(function(p){return [p.x,p.y];}),sc:sc};
+    (omCorners.all||(omCorners.all=[])).push({q:q.map(function(p){return [p.x,p.y];}),sc:sc});
   }
   return best?best.q:null;
 }
@@ -5075,9 +5076,20 @@ function omShape(bx,ref,span){
   if(n<=3&&nr<=2&&nc<=2)return 'dot';
   return 'part';
 }
+/* a page printed two sheets to a page and not cut, or another sheet beside it, shows more than four squares:
+   the four that give the biggest shape may belong to two sheets, so the next ones are tried before giving up */
 function omRead(img,o){
-  var W=img.width, H=img.height, g=omGray(img), L=omLayout(omVer(o)), q=omCorners(g,W,H,L);
+  var W=img.width, H=img.height, g=omGray(img), L=omLayout(omVer(o));
+  omCorners.all=[]; var q=omCorners(g,W,H,L), alts=(omCorners.all||[]).sort(function(a,b){return b.sc-a.sc;}).slice(0,6); omCorners.all=null;
   if(!q)return {ok:false,why:'corners'};
+  var r=omRead1(img,o,g,L,q), k;
+  for(k=1;k<alts.length&&!r.ok&&(r.why==='orientation'||r.why==='old'||r.why==='corners');k++){var r2=omRead1(img,o,g,L,alts[k].q);
+    /* only a reading that looks like a real sheet: the set found, the ID clear, few doubtful rows */
+    if(r2.ok&&(o.k===1||(r2.set&&!r2.setFl))&&(r2.idFl||[]).length<=1&&(r2.idd||'').indexOf('?')<0&&r2.fl.length<=Math.max(3,o.n*0.2))return r2;}
+  return r;
+}
+function omRead1(img,o,g,L,q){
+  var W=img.width, H=img.height;
   var src=[[0,0],[L.W,0],[L.W,L.H],[0,L.H]], best=null;
   for(var rot=0;rot<4;rot++){
     var dst=[q[rot%4],q[(rot+1)%4],q[(rot+2)%4],q[(rot+3)%4]], Hm=omH(src,dst); if(!Hm)continue;
@@ -5123,8 +5135,14 @@ function omRead(img,o){
   var PK=D.map(function(r,i){var p=pick(r,OM_L), k1='';
     if(p.a!=='-'){var ref=base(DS[i].map(function(x){return x.md;})), sh=function(L1){return omShape(DS[i][OM_L.indexOf(L1)],ref,span);};
       if(p.a==='*'){var keep=String(p.alt||'').split('').filter(function(L1){return sh(L1)!=='dot';});
-        if(keep.length===1){k1=sh(keep[0]); p={a:keep[0],fl:k1==='part'?1:p.fl,f:p.f};} else if(!keep.length)p={a:'-',fl:0};}
-      else{k1=sh(p.a); if(k1==='dot'||k1==='part')p={a:p.a,fl:1,f:p.f,alt:p.alt};}}
+        if(keep.length===1){k1=sh(keep[0]); p={a:keep[0],fl:k1==='part'?1:p.fl,f:p.f};} else if(!keep.length)p={a:'-',fl:0};
+        else{/* two or more marks: still asked about, but the app's guess is the one with by far the most ink (a check beside small dots) */
+          var th=ref+Math.max(20,0.3*span), ink=keep.map(function(L1){var bx=DS[i][OM_L.indexOf(L1)], c=0; for(var z=0;z<bx.s.length;z++)if(bx.s[z]>=th)c++; return {L:L1,c:c};}).sort(function(u,v){return v.c-u.c;});
+          if(ink[0].c>=6&&ink[1].c<=ink[0].c*0.4)p={a:ink[0].L,fl:1,f:p.f,alt:p.alt};}}
+      else{k1=sh(p.a);
+        /* barely darker than the empty boxes and no ink point clearly dark: a shadow, a smudge or the printed letter, not a mark */
+        var bx0=DS[i][OM_L.indexOf(p.a)]; if((!k1||k1==='dot')&&bx0&&bx0.v-ref<22){p={a:'-',fl:0}; k1='';}
+        else if(k1==='dot'||k1==='part')p={a:p.a,fl:1,f:p.f,alt:p.alt};}}
     p.k=k1; return p;});
   /* single pen lines count by themselves only when this student answers with lines; on a sheet shaded fully,
      a lone line is more likely a stray stroke and is asked about */
