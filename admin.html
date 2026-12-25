@@ -402,6 +402,12 @@ h2{font:600 18px/1.3 var(--serif);border-bottom:1px solid var(--line)}
 .hwq{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}.hwq .bdseg{margin-top:6px}
 .gbsame{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
 .rzw{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}.rzwr{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0;border-top:1px dashed var(--line)}.rzwr span{overflow-wrap:anywhere}
+.rzf2{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end;margin:6px 0}.rzf2 select{min-width:150px}
+.rzf2 .flex{flex-wrap:nowrap}.rzf2 input[type=number]{max-width:78px!important;padding:8px 10px}.btn.rzq{padding:6px 9px;min-height:0;font-size:14px;flex:0 0 auto}.rzq.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.rzmath{font-size:14px;margin:8px 0;line-height:1.5}
+.rzt2 td.rzctl{text-align:center;white-space:nowrap;width:76px}.rzpm{width:30px;height:30px;border-radius:50%;border:1px solid var(--line,#ccd);background:var(--card,#fff);font:600 17px/1 inherit;cursor:pointer;margin:0 2px;color:var(--acc)}
+.rzpm:disabled{opacity:.3;cursor:default}.rzlock{opacity:.55;font-size:13px}.rzdet td{font-size:12.5px;color:var(--acc);padding-top:0!important;text-align:right;border-top:0!important}.rzt2 .sub{white-space:nowrap}.rzpm{width:28px!important;height:28px!important}
+@media (max-width:480px){.rzf2{grid-template-columns:1fr}}
 .rzput summary{cursor:pointer;color:var(--acc);font-weight:600;margin:10px 0 4px}.rzput{margin-top:12px}.sbm{font-size:11px;font-weight:600;color:#8a5a00;background:#fff3d6;border-radius:6px;padding:1px 5px;margin-left:4px;white-space:nowrap}
 .lklink{margin:12px 0 4px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--tint)}.lklink label{display:block;font-weight:600;margin:0 0 6px}.lklink input{width:100%;box-sizing:border-box;font-size:13px}
 .rulesbox{white-space:pre-wrap;font-size:12px;line-height:1.45;background:var(--tint);border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0 0;overflow-x:auto;max-height:300px}
@@ -1234,7 +1240,7 @@ var grpLast={totalsg:'totals',setup:'roster',care:'fix'};
 function grpOf(t){for(var g in GROUPS){if(GROUPS[g].some(function(x){return x[0]===t;}))return g;} return null;}
 var blk='', pv=null, tq='';
 var loaded={roster:false,awards:false,config:false,imp:false}, slow=false, ready=false;
-var APP_VER='2026-12-25 v59', PST={ok:null,err:'',keep:null}, NOCOPY=false, UPD=null;
+var APP_VER='2026-12-25 v61', PST={ok:null,err:'',keep:null}, NOCOPY=false, UPD=null;
 var draft={rjoin:'',roster:'',rblk:null,link:null,form:null,csv:'',period:'',subj:undefined};
 var busy=false, usedraft='', useBusy=false, lastAw={};
 
@@ -1469,10 +1475,17 @@ function usePoints(id){
   if(!isFinite(amt)||amt<=0){toast('Enter the points to use');return;}
   var x=totals()[id], av=overall(s,x.sum,x.used);
   if(amt>av){toast('Only '+av+' points available');return;}
+  var stu=Object.assign({id:id},s), tt=termOf(ymdOf(Date.now())), fit=stAutoOn()&&tt?stUseFit(stu,tt,amt):null, note='';
+  if(fit){var rate=fit.rate;
+
+    if(Math.abs(amt/rate-Math.round(amt/rate))>1e-9&&Math.floor((stUsedPool(stu,tt)+amt)/rate+1e-9)===Math.floor(stUsedPool(stu,tt)/rate+1e-9)){toast('At '+rate+' stamp points per score point, use '+rate+' or more');return;}
+    if(fit.scored&&fit.fits<=0){toast((s.name||id)+'\u2019s '+fit.name+' is already at full marks or the limit; nothing more can be added');return;}
+    if(fit.scored&&Math.floor(amt/rate+1e-9)>fit.fits){toast('Only +'+fit.fits+' more fits on '+fit.name+' (full marks or the limit). Use '+r2(fit.fits*rate)+' points');return;}
+    note=!fit.exams?' \u2192 goes onto the '+TN[tt]+' major exam once it is added and scored':fit.scored?' \u2192 +'+fit.add+' on '+fit.name:' \u2192 goes onto '+fit.name+' once it has a score';}
   if(useBusy)return; useBusy=true;
   var t0=Date.now(), e={id:awNewId(t0),sid:id,pts:-amt,ts:t0,adj:true};
   awSave(e).then(function(){
-    usedraft=''; logEv('use','Used '+amt+' points from '+(s.name||id),id); toast('Used '+amt+' from '+(s.name||id),awRef(e.id));
+    usedraft=''; fresh(); logEv('use','Used '+amt+' points from '+(s.name||id)+note,id); toast('Used '+amt+' from '+(s.name||id)+note,awRef(e.id));
   }).catch(function(e){
     toast('Not saved ('+((e&&e.code)||'error')+'). Only the owner can use points.');
   }).then(function(){useBusy=false;});
@@ -1981,13 +1994,14 @@ function koboHist(id,x){
     return koboRow('+'+v+' \u00b7 '+(d?esc(dayStr(d)):'no date'),id,'s',y,hid.indexOf(y.k)>=0);
   }).join('');
 }
+function stRzIds(sid){var rz={}; Object.keys(GB.x||{}).forEach(function(iid){var v=(GB.x[iid]||{})[sid]; if(v&&Array.isArray(v.h))v.h.forEach(function(e){if(e.aw)rz[e.aw]=1;});}); return rz;}
 function stampHist(x,id){
   var av=overall(roster[id]||{},x.sum,x.used);
-  return '<div class="mute">Use points (deducts from earned)</div><div style="gap:8px;padding:6px 0;justify-content:flex-start"><input type="number" min="0" step="any" id="useamt" placeholder="Points" value="'+esc(usedraft)+'" style="width:110px"><button class="btn" data-use="'+esc(id)+'">Use points</button><span class="mute">Available: '+av+'</span></div>'+
+  return '<div class="mute">Use points (deducts from earned'+(stAutoOn()?'; goes onto the major exam of this term':'')+')</div><div style="gap:8px;padding:6px 0;justify-content:flex-start"><input type="number" min="0" step="any" id="useamt" placeholder="Points" value="'+esc(usedraft)+'" style="width:110px"><button class="btn" data-use="'+esc(id)+'">Use points</button><span class="mute">Available: '+av+'</span></div>'+
     '<div class="mute" style="margin-top:6px">Stamp history</div>'+
     koboHist(id,x)+(x.list.length?x.list.map(function(a){
       var k='del'+a.id;
-      return '<div><span>'+(a.adj?'Used ':'')+(a.pts>0?'+':'')+a.pts+' · '+esc(fmt(a.ts))+'</span><button class="btn '+(armed===k?'danger':'ghost')+'" style="padding:4px 10px" data-del="'+esc(a.id)+'">'+(armed===k?'Sure?':'Remove')+'</button></div>';
+      return '<div><span>'+(a.adj?'Used ':'')+(a.pts>0?'+':'')+a.pts+' · '+esc(fmt(a.ts))+(a.adj&&stAutoOn()&&!stRzIds(id)[a.id]?' <span class="mute">\u00b7 on the '+esc(TN[termOf(ymdOf(a.ts))]||'')+' exam</span>':'')+'</span><button class="btn '+(armed===k?'danger':'ghost')+'" style="padding:4px 10px" data-del="'+esc(a.id)+'">'+(armed===k?'Sure?':'Remove')+'</button></div>';
     }).join(''):(x.kn||x.ku?'':'<div><span class="mute">'+(imp.at?'No stamps for this student in the import or given in this app.':'No stamps given in this app, and no KoboToolbox file imported yet.')+'</span></div>'));
 }
 /* ---- a student's record, laid out like a report card: summary tiles, then sections that open and close ---- */
@@ -2048,7 +2062,7 @@ function detailPanel(s,x,T){
   h+=recSecHtml('cp','Class participation',cd?got.length+' of '+cd+' days':'none yet',pb);
   // grades
   if(G)h+=recSecHtml('gr','Grades',(gv===null||gv===undefined?'nothing yet':fmtR(gv)+(gfull?'':' so far')),T?gradeBreak(s,T):semBreak(s));
-  if(G)h+=recSecHtml('rz','Raise a grade','to a grade you choose',rzHtml(s));
+  if(G)h+=recSecHtml('rz','Consideration','add points to reach a grade',rzHtml(s));
   var fl=fuOf(s); h+=recSecHtml('fu','Follow-up notes',fl.length?fl.length+' \u00b7 last '+dayStr(fl[0].d):'none yet',fuHtml(s));
   // stamp points: kept apart from the grade
   var bits=[x.n+' stamp'+(x.n===1?'':'s')+' worth '+x.sum]; if(s.bo)bits.push('bonus '+(s.bo>0?'+':'')+s.bo); if(x.used)bits.push(x.used+' used'); if(cap)bits.push('limit '+cap);
@@ -2087,7 +2101,7 @@ function totalsTableHtml(){
   var body=sts.map(function(s){
     var x=t[s.id], open=expanded===s.id, cells='';
     if(G&&T){var g=gradeOf(s,T), rz=ttRaised(s,T);
-      cells=GW.map(function(w){var c=g.c[w[0]], td=ttPart(c); if(w[0]==='e'&&rz)td=td.replace('</td>',' <span class="rzm" title="Raised">+'+rz+'</span></td>'); if(w[0]==='e'&&c&&c.sb)td=td.replace('</td>',' <span class="sbm" title="Added from stamp points">+'+c.sb+' stamps</span></td>'); return td;}).join('')+'<td>'+ttGrade(g.r,g.full)+'</td>';}
+      cells=GW.map(function(w){var c=g.c[w[0]], td=ttPart(c), rzc=0; gbItemsS(s,T,w[0]).forEach(function(it){rzc+=gbAddSum(gbAdd(it.id,s.id));}); rzc=r2(rzc); if(rzc)td=td.replace('</td>',' <span class="rzm" title="Consideration">+'+rzc+'</span></td>'); if(w[0]==='e'&&c&&c.sb)td=td.replace('</td>',' <span class="sbm" title="Added from stamp points">+'+c.sb+' stamps</span></td>'); return td;}).join('')+'<td>'+ttGrade(g.r,g.full)+'</td>';}
     else if(G){var f=finalOf(s); cells=f.terms.map(function(g){return '<td>'+ttGrade(g.r,g.full)+'</td>';}).join('')+'<td>'+ttGrade(f.v,f.full)+'</td>';}
     else {var pdn=partOf(s,T).length, dn=clsDays(s,T), low=dn&&pdn/dn<0.5, ad=attDaysS(s.id,s.blk,T), asc=ad?attScore(s.id,s.blk,T):0, oa=oaOf(s,T);
       if(oa&&oa.o.c){pdn=oa.o.g; dn=oa.o.m; low=dn&&pdn/dn<0.5;} if(oa&&oa.at.c){asc=oa.at.g; ad=oa.at.m;}
@@ -4383,18 +4397,18 @@ function stCapOn(){return !!config.stCapOn;}
 function stCap(){var n=Number(config.stCap); return n>0?n:10;}
 function stValCard(){
   var on=stCapOn();
-  return '<div class="usew" style="display:block" id="stval"><b>Value of stamp points</b><div class="mute" style="margin-bottom:6px">Used when stamp points are added to scores: by themselves (below), or when you raise a score (tap a name in Totals \u2192 Grades \u2192 Raise a grade).</div>'+
+  return '<div class="usew" style="display:block" id="stval"><b>Value of stamp points</b><div class="mute" style="margin-bottom:6px">Used when stamp points are added to scores: by themselves (below), or in Consideration when you raise a score (tap a name in Totals \u2192 Grades \u2192 Raise a grade).</div>'+
     '<div class="flex" style="align-items:center;gap:8px"><input type="number" id="strate" min="0.1" max="100" step="0.1" style="max-width:90px" value="'+stRate()+'" aria-label="Stamp points per score point"><span id="stratel">stamp point'+(stRate()===1?'':'s')+' = 1 score point</span></div>'+
     '<label class="opt" style="margin-top:10px"><input type="checkbox" id="stcapon"'+(on?' checked':'')+'>Limit how much stamps can add</label>'+
     (on?'<label for="stcap" style="margin-top:6px">Most score points stamps can add, per student per term</label><input type="number" id="stcap" min="1" max="1000" step="1" style="max-width:90px" value="'+stCap()+'">':'')+
-    '<label class="opt" style="margin-top:12px"><input type="checkbox" id="stauto"'+(config.stAuto&&gpUse()==='d'?' checked':'')+(gpUse()!=='d'?' disabled':'')+'><b>Add stamp points to the major exam by themselves</b></label>'+
-    '<div class="mute" style="margin:2px 0 0">Each term\u2019s stamps go onto that term\u2019s major exam, in whole points at the value above'+(on?' and within the limit':'')+', never above the highest score, and only for students who took the exam. The exam score itself stays as checked; Totals, the student record, the lookup page and the class record show exam + stamps.'+(gpUse()!=='d'?' <b>Not available while stamps count in class participation.</b>':'')+'</div>'+
+    '<label class="opt" style="margin-top:12px"><input type="checkbox" id="stauto"'+(config.stAuto&&gpUse()==='d'?' checked':'')+(gpUse()!=='d'?' disabled':'')+'><b>Points I use go onto the major exam</b></label>'+
+    '<div class="mute" style="margin:2px 0 0">When you tap <b>Use points</b> on a student, those points go onto the major exam of the term they are used in, in whole points at the value above'+(on?' and within the limit':'')+', never above the highest score, and only for students who took the exam. The exam score itself stays as checked; Totals, the student record, the lookup page and the class record show exam + stamps.'+(gpUse()!=='d'?' <b>Not available while stamps count in class participation.</b>':'')+'</div>'+
   '</div>';
 }
 function bindStVal(){
   var r=$('#strate'); if(r)r.onchange=function(){var n=Math.round(Number(r.value)*100)/100; if(!(n>0)||n>100){toast('Enter a value above 0');r.value=stRate();return;} saveConfig({stRate:n}); var lb=$('#stratel'); if(lb)lb.textContent='stamp point'+(n===1?'':'s')+' = 1 score point'; logEv('settings','Stamp point value set: '+n+' stamp point'+(n===1?'':'s')+' = 1 score point'); render();};
   var c=$('#stcapon'); if(c)c.onchange=function(){saveConfig({stCapOn:c.checked}); logEv('settings',c.checked?'Limit on score points from stamps turned on ('+stCap()+' per term)':'Limit on score points from stamps turned off'); render();};
-  var sa=$('#stauto'); if(sa)sa.onchange=function(){saveConfig({stAuto:sa.checked}); logEv('settings',sa.checked?'Stamp points now go onto the major exam by themselves':'Stamp points no longer go onto the major exam by themselves'); render();};
+  var sa=$('#stauto'); if(sa)sa.onchange=function(){saveConfig({stAuto:sa.checked}); logEv('settings',sa.checked?'Points used now go onto the major exam':'Stamp points no longer go onto the major exam by themselves'); render();};
   var n=$('#stcap'); if(n)n.onchange=function(){var v=Math.round(Number(n.value)); if(!(v>=1)){toast('Enter 1 or more');n.value=stCap();return;} saveConfig({stCap:v}); logEv('settings','Most score points from stamps per term: '+v);};
 }
 
@@ -4411,7 +4425,6 @@ function rzSim(s,t,id,v){
   return g;
 }
 var RZ={};
-function rzState(s){var st=RZ[s.id]||(RZ[s.id]={}); if(!st.t||TK.indexOf(st.t)<0)st.t=curT||termNow()||'p'; return st;}
 function rzItemsFor(s,t){var l=[]; gbCats().forEach(function(c){gbItemsS(s,t,c[0]).forEach(function(it){l.push(it);});}); return l;}
 function rzPlan(s){
   var st=rzState(s), t=st.t, items=rzItemsFor(s,t);
@@ -4425,7 +4438,7 @@ function rzPlan(s){
   var room=Math.max(0,it.mx-base), add=null, after=null, a;
   for(a=0;a<=Math.ceil(room);a++){var v=Math.min(it.mx,r2(base+a)), g=rzSim(s,t,it.id,v); if(g.r!==null&&g.r<=tg+1e-9){add=r2(v-base); after=g; break;}}
   P.room=room; P.add=add; P.after=after; P.best=room>0?rzSim(s,t,it.id,it.mx):now;
-  var x=totals()[s.id]||{sum:0,used:0}, avail=Math.max(0,r2(overall(s,x.sum,x.used)-stAutoUsed(s))), rate=stRate();
+  var x=totals()[s.id]||{sum:0,used:0}, avail=Math.max(0,r2(overall(s,x.sum,x.used))), rate=stRate();
   P.avail=avail; P.rate=rate;
   P.capLeft=stCapOn()?Math.max(0,r2(stCap()-rzUsedInTerm(s,t)-((stBonus(s,t)||{}).add||0))):null;
   var byPts=Math.floor(avail/rate+1e-9), lim=Math.min(byPts,Math.floor(room+1e-9));
@@ -4439,13 +4452,29 @@ function rzPlan(s){
    Whole score points only, from stamps earned in the same term, within the per-term limit and the exam's maximum,
    and only when the student has an exam score. Off whenever stamps already count in class participation. */
 function stAutoOn(){return !!config.stAuto&&stampsOn()&&gpUse()==='d';}
+/* points used with "Use points" in a term (not the ones a Raise already put on a score) */
+function stUsedPool(s,t){
+  return memo('su'+s.id+'|'+t,function(){
+    var rz={}; Object.keys(GB.x||{}).forEach(function(iid){var v=(GB.x[iid]||{})[s.id]; if(v&&Array.isArray(v.h))v.h.forEach(function(e){if(e.aw)rz[e.aw]=1;});});
+    var x=totM()[s.id], n=0; if(x)x.list.forEach(function(a){if(a.adj&&!rz[a.id]&&termOf(ymdOf(a.ts))===t)n+=Math.abs(a.pts);});
+    ((imp.uses&&imp.uses[s.id])||[]).forEach(function(e){var p=String(e).split(':'); if(termOf(p[0])===t)n+=Number(p[1])||0;});
+    return r2(n);});
+}
+/* how many score points a use of amt points in term t adds to the major exam, and how many fit */
+function stUseFit(s,t,amt){
+  var rate=stRate(), want=Math.floor((stUsedPool(s,t)+amt)/rate+1e-9), had=(stBonus(s,t)||{}).add||0;
+  var its=gbItemsS(s,t,'e'), scored=its.filter(function(it){return gbScore(it.id,s.id)!==null;});
+  var room=scored.reduce(function(p,it){return p+Math.max(0,Math.floor(it.mx-gbScore(it.id,s.id)+1e-9));},0);
+  var cap=stCapOn()?Math.max(0,Math.floor(stCap()-rzUsedInTerm(s,t)+1e-9)):Infinity;
+  return {exams:its.length,scored:scored.length,add:Math.max(0,Math.min(want,cap,scored.length?room:want)-had),fits:Math.min(cap,scored.length?room:Infinity)-had,rate:rate,name:its[0]?its[0].n:''};
+}
 function stBonus(s,t,sj){
   if(!stAutoOn())return null;
   sj=sj||sjCur();
   var main=subjects().filter(function(x){return sjTakes(x.id,s.blk||'');})[0]; if(!main||main.id!==sj)return null;
   return memo('sb'+s.id+'|'+t+'|'+sj,function(){
     var its=gbItemsS(s,t,'e',sj).filter(function(it){return gbScore(it.id,s.id)!==null;}); if(!its.length)return null;
-    var pool=ptsIn(s,t), rate=stRate(), want=Math.floor(pool/rate+1e-9);
+    var pool=stUsedPool(s,t), rate=stRate(), want=Math.floor(pool/rate+1e-9);
     if(stCapOn())want=Math.min(want,Math.max(0,Math.floor(stCap()-rzUsedInTerm(s,t)+1e-9)));
     var per={}, tot=0;
     its.forEach(function(it){var room=Math.max(0,Math.floor(it.mx-gbScore(it.id,s.id)+1e-9)), a=Math.min(room,want-tot); if(a>0){per[it.id]=a; tot+=a;}});
@@ -4575,42 +4604,130 @@ function rzPut(sid,id,v){
   var m=GB.sc[id]||(GB.sc[id]={}); m[sid]=p.v; (GB.x[id]||(GB.x[id]={}))[sid]=rec; GB.pend[id]=1; fresh();
   db.raw.merge('gbs',id,w).then(function(){gbOk(id);}).catch(function(e){gbFail(id,e);});
   var t=rzState(s).t, g=gradeOf(s,t);
-  logEv('score',TN[t]+' '+it.n+' of '+s.name+' set '+(cur===null?'blank':cur)+' \u2192 '+p.v+' in Raise a grade; grade now '+fmtR(g.r),sid);
+  logEv('score',TN[t]+' '+it.n+' of '+s.name+' set '+(cur===null?'blank':cur)+' \u2192 '+p.v+' in Consideration; grade now '+fmtR(g.r),sid);
   toast(it.n+': '+(cur===null?'blank':cur)+' \u2192 '+p.v+' \u00b7 grade '+fmtR(g.r)); render();
 }
 
 function rzCell(c,w){if(!c)return '\u2013'; if(!(c.max>0))return '<span class="mute">'+(c.ex?'left out':'none yet')+'</span>'; return r2(c.got)+'/'+r2(c.max)+'<div class="sub">'+r2(c.w)+' of '+w+(c.sb?' \u00b7 incl. +'+c.sb+' from stamps':'')+'</div>';}
-function rzBody(s){
-  var P=rzPlan(s), st=rzState(s), sid=esc(s.id), h='';
-  h+='<div class="rzterms" role="group" aria-label="Term">'+TK.map(function(k){var g=gradeOf(s,k); return '<button class="'+(k===P.t?'on':'')+'" data-rzt="'+sid+'|'+k+'" aria-pressed="'+(k===P.t)+'">'+TN[k]+'<span>'+(g.r!==null?fmtR(g.r)+(g.full?'':' so far'):'\u2013')+'</span></button>';}).join('')+'</div>';
-  if(P.err&&!P.items)return h+'<p class="mute">'+esc(P.err)+'</p>';
-  h+='<div class="rzf"><div><label for="rzit_'+sid+'">Score to raise</label><select id="rzit_'+sid+'" data-rzit="'+sid+'">'+P.items.map(function(it){var v=gbScore(it.id,s.id); return '<option value="'+esc(it.id)+'"'+(it.id===P.it.id?' selected':'')+'>'+esc(it.n)+' \u00b7 '+(v===null?'blank':v)+'/'+it.mx+'</option>';}).join('')+'</select></div>'+
-    '<div><label for="rztg_'+sid+'">Grade to reach</label><input type="number" id="rztg_'+sid+'" data-rztg="'+sid+'" min="1" max="5" step="0.01" value="'+(st.tgs!==undefined?esc(st.tgs):P.tg.toFixed(2))+'"></div></div>';
-  var ax=gbAdd(P.it.id,s.id);
-  if(ax){var su=ax.h.reduce(function(p,e){return p+(Number(e.u)||0);},0);
-    h+='<div class="note" style="margin:8px 0">'+esc(P.it.n)+(ax.f===null||ax.f===undefined?' was blank, set to <b>'+gbScore(P.it.id,s.id)+'</b>':' was raised: <b>'+r2(ax.f)+' + '+gbAddSum(ax)+'</b>')+(su?' using '+r2(su)+' stamp point'+(su===1?'':'s'):'')+' \u00b7 '+esc(fmt(ax.h[ax.h.length-1].at))+
-      ' <button class="btn ghost" style="padding:4px 10px;margin-left:6px" data-rzundo="'+esc(P.it.id)+'|'+sid+'">'+(armed==='rzu'+P.it.id+s.id?'Tap again to undo':'Undo')+'</button></div>';}
-  var typ='<details class="rzput"'+(st.tv!==undefined?' open':'')+'><summary>Type a different score instead</summary><label for="rzv_'+sid+'">New score for '+esc(P.it.n)+' (out of '+P.it.mx+')</label><div class="flex" style="gap:8px"><input type="number" id="rzv_'+sid+'" min="0" max="'+P.it.mx+'" step="any" inputmode="decimal" style="max-width:100px" value="'+(st.tv!==undefined?esc(st.tv):'')+'"><button class="btn ghost" data-rzputv="'+sid+'|'+esc(P.it.id)+'">Save score</button></div></details>';
-  var ways='';
-  if(P.err)return h+'<p class="mute">'+esc(P.err)+'</p>'+typ+ways;
-  var A=P.after||P.best, show=P.add===null?P.best:P.after;
-  h+='<table class="gb rzt"><thead><tr><th></th><th>Now</th><th>'+(P.add===null?'At full marks':'After')+'</th></tr></thead><tbody>'+GW.map(function(w){var c0=P.now.c[w[0]], c1=show.c[w[0]], ch=c0&&c1&&c0.got!==c1.got;
-      return '<tr'+(ch?' class="rzch"':'')+'><td>'+w[1]+'</td><td>'+rzCell(c0,w[2])+'</td><td>'+rzCell(c1,w[2])+'</td></tr>';}).join('')+
-    '<tr class="gtot"><td>'+(P.now.full?'Grade':'Grade so far')+'</td><td>'+gradeCell(P.now.r,P.now.full)+'<div class="sub">'+(P.now.pct===null?'':P.now.pct+'%')+'</div></td><td>'+gradeCell(show.r,show.full)+'<div class="sub">'+(show.pct===null?'':show.pct+'%')+'</div></td></tr></tbody></table>';
-  if(!P.now.full)h+='<p class="mute" style="margin:6px 0 0">The '+TN[P.t]+' still lacks some parts, so this is worked out on the grade so far.</p>';
-  if(P.now.r<=P.tg+1e-9){return h+'<p style="margin:8px 0 0"><b>Already at '+fmtR(P.now.r)+'</b>, which reaches '+P.tg.toFixed(2)+'.</p>'+typ;}
-  if(P.add===null)return h+'<p style="margin:8px 0 0"><b>'+P.tg.toFixed(2)+' cannot be reached with '+esc(P.it.n)+' alone.</b> Full marks ('+P.it.mx+') gives '+fmtR(P.best.r)+'.</p>'+ways+typ;
-  var cost=r2(P.add*P.rate);
-  h+='<p style="margin:8px 0 4px"><b>Needs +'+P.add+'</b> on '+esc(P.it.n)+' ('+P.base+' \u2192 '+r2(P.base+P.add)+' of '+P.it.mx+') to reach <b>'+fmtR(P.after.r)+'</b>.</p>';
-  var acts=[];
-  if(stampsOn()){
-    h+='<p class="mute" style="margin:0 0 6px">At '+P.rate+' stamp point'+(P.rate===1?'':'s')+' per score point that costs <b>'+cost+'</b>. '+esc(s.name.split(',')[0])+' has <b>'+P.avail+'</b>'+(P.capLeft!==null?'; this term\u2019s limit leaves room for +'+P.capLeft:'')+'.</p>';
-    if(P.add<=P.lim)acts.push('<button class="btn" data-rzuse="'+sid+'|'+P.add+'">Use '+cost+' stamp points</button>');
-    else if(P.lim>0&&P.part)acts.push('<button class="btn" data-rzuse="'+sid+'|'+P.lim+'">Use '+r2(P.lim*P.rate)+' points: +'+P.lim+' \u2192 '+fmtR(P.part.r)+'</button>');
-    else h+='<p class="mute" style="margin:0 0 6px">'+(P.capLeft===0?'This term\u2019s limit on score points from stamps is used up.':'Not enough stamp points for even +1.')+'</p>';
+/* ===== Consideration: the teacher adds points to one or more parts so a student reaches a grade ===== */
+/* the parts that can be changed here: score sheets only; attendance never; participation only when it is typed in as scores */
+function rzCats(s,t){
+  return GW.filter(function(w){return w[0]!=='at'&&(w[0]!=='o'||cpSrc()==='m');}).map(function(w){return {c:w[0],n:w[1],its:gbItemsS(s,t,w[0])};}).filter(function(c){return c.its.length;});
+}
+function rzVal(d,it,sid){return Object.prototype.hasOwnProperty.call(d,it.id)?d[it.id]:gbScore(it.id,sid);}
+function rzRoom(s,cat,d){return cat.its.reduce(function(p,it){var v=rzVal(d,it,s.id); return p+Math.max(0,Math.floor(it.mx-(v||0)+1e-9));},0);}
+/* k more points to a part: each point to the score that is lowest for its size (blank first) */
+function rzCatAdd(s,cat,d,k){
+  for(var n=0;n<k;n++){var best=null,bv=0;
+    cat.its.forEach(function(it){var v=rzVal(d,it,s.id), room=it.mx-(v||0); if(room<1-1e-9)return; var key=v===null?-1:v/it.mx; if(!best||key<bv){best=it;bv=key;}});
+    if(!best)return n; var v0=rzVal(d,best,s.id); d[best.id]=r2((v0||0)+1);}
+  return k;
+}
+/* k fewer points: from the score raised most here */
+function rzCatSub(s,cat,d,k){
+  for(var n=0;n<k;n++){var best=null,bu=0;
+    cat.its.forEach(function(it){if(!Object.prototype.hasOwnProperty.call(d,it.id))return; var b=gbScore(it.id,s.id), up=d[it.id]-(b||0); if(!best||up>bu){best=it;bu=up;}});
+    if(!best)return n; var b=gbScore(best.id,s.id), nv=r2(d[best.id]-1);
+    if(nv<=(b||0)+1e-9||(b===null&&nv<=0))delete d[best.id]; else d[best.id]=nv;}
+  return k;
+}
+function rzGot(s,cat,d){var g=0,m=0; cat.its.forEach(function(it){var v=rzVal(d,it,s.id); g+=v||0; m+=it.mx;}); return {g:r2(g),m:m};}
+function rzSimD(s,t,d){return Object.keys(d).length?rzSimMany(s,t,d):gradeOf(s,t);}
+function rzOk(g,tg){return g&&g.r!==null&&g.r<=tg+1e-9;}
+/* the lowest percent that gives the grade */
+function rzNeedPct(tg){for(var k=0;k<=1000;k++){var r=trans(k/10); if(r!==null&&r<=tg+1e-9)return k/10;} return null;}
+function rzFmtPts(n){return n===1?'1 point':r2(n)+' points';}
+/* fill the After column to reach the grade: exam first (then the parts that add most per point), even, or lowest part first */
+function rzFill(s,t,tg,mode){
+  var cats=rzCats(s,t), d={}, now=gradeOf(s,t); if(rzOk(now,tg))return d;
+  var gain=function(cat){var x={}; if(!rzCatAdd(s,cat,x,1))return -1; return (rzSimD(s,t,x).pct||0)-(now.pct||0);};
+  if(mode==='v'){
+    var rooms=cats.map(function(c){return rzRoom(s,c,{});}), build=function(f){var x={}; cats.forEach(function(c,i){rzCatAdd(s,c,x,Math.ceil(f*rooms[i]-1e-9));}); return x;};
+    if(!rzOk(rzSimD(s,t,build(1)),tg))return build(1);
+    var lo=0,hi=1; for(var i=0;i<30;i++){var mid=(lo+hi)/2; if(rzOk(rzSimD(s,t,build(mid)),tg))hi=mid; else lo=mid;} return build(hi);
   }
-  acts.push('<button class="btn ghost" data-rzset="'+sid+'|'+P.add+'">Raise to '+r2(P.base+P.add)+' without stamps</button>');
-  return h+'<div class="flex" style="gap:8px">'+acts.join('')+'</div>'+ways+typ;
+  if(mode==='l'){
+    var guard=0; while(guard++<2000){var pick=null,pr=0;
+      cats.forEach(function(c){if(rzRoom(s,c,d)<1)return; var g=rzGot(s,c,d), r=g.m?g.g/g.m:1; if(!pick||r<pr){pick=c;pr=r;}});
+      if(!pick)break; rzCatAdd(s,pick,d,1); if(rzOk(rzSimD(s,t,d),tg))break;}
+    return d;
+  }
+  var order=cats.filter(function(c){return c.c==='e';}).concat(cats.filter(function(c){return c.c!=='e';}).map(function(c){return [c,gain(c)];}).sort(function(a,b){return b[1]-a[1];}).map(function(x){return x[0];}));
+  for(var j=0;j<order.length;j++){var c=order[j], room=rzRoom(s,c,d); if(room<1)continue;
+    var full=JSON.parse(JSON.stringify(d)); rzCatAdd(s,c,full,room);
+    if(!rzOk(rzSimD(s,t,full),tg)){d=full; continue;}
+    var lo2=1,hi2=room; while(lo2<hi2){var m2=(lo2+hi2)>>1, x2=JSON.parse(JSON.stringify(d)); rzCatAdd(s,c,x2,m2); if(rzOk(rzSimD(s,t,x2),tg))hi2=m2; else lo2=m2+1;}
+    rzCatAdd(s,c,d,hi2); return d;}
+  return d;
+}
+function rzAdded(s,d){var n=0; Object.keys(d).forEach(function(id){n+=d[id]-(gbScore(id,s.id)||0);}); return r2(n);}
+function rzState(s){var st=RZ[s.id]||(RZ[s.id]={}); if(!st.t||TK.indexOf(st.t)<0)st.t=curT||termNow()||'p'; if(!st.d)st.d={}; if(!st.m)st.m=config.rzMode==='v'||config.rzMode==='l'?config.rzMode:'e'; var tg=Number(st.tg); if(!(tg>=1&&tg<=5))st.tg=3; return st;}
+function rzBody(s){
+  var st=rzState(s), t=st.t, sid=esc(s.id), d=st.d, h='', now=gradeOf(s,t), cats=rzCats(s,t), tg=st.tg;
+  h+='<div class="rzterms" role="group" aria-label="Term">'+TK.map(function(k){var g=gradeOf(s,k); return '<button class="'+(k===t?'on':'')+'" data-rzt="'+sid+'|'+k+'" aria-pressed="'+(k===t)+'">'+TN[k]+'<span>'+(g.r!==null?fmtR(g.r)+(g.full?'':' so far'):'\u2013')+'</span></button>';}).join('')+'</div>';
+  if(!cats.length)return h+'<p class="mute">No quizzes, activities, projects or exams in the '+TN[t]+' yet.</p>';
+  if(now.r===null)return h+'<p class="mute">No grade yet for the '+TN[t]+'.</p>';
+  var after=rzSimD(s,t,d), add=rzAdded(s,d), need=rzNeedPct(tg);
+  /* the target and how to get there */
+  h+='<div class="rzf2"><div><label for="rztg_'+sid+'">Grade to reach</label><div class="flex" style="gap:6px;align-items:center"><input type="number" id="rztg_'+sid+'" data-rztg="'+sid+'" min="1" max="5" step="0.01" style="max-width:90px" value="'+(st.tgs!==undefined?esc(st.tgs):tg.toFixed(2))+'">'+
+    ['3.00','2.50','2.00'].map(function(v){return '<button class="btn ghost rzq'+(Math.abs(tg-Number(v))<1e-9?' on':'')+'" data-rzq="'+sid+'|'+v+'">'+v+'</button>';}).join('')+'</div></div>'+
+    '<div><label for="rzm_'+sid+'">Add points</label><select id="rzm_'+sid+'" data-rzm="'+sid+'"><option value="e"'+(st.m==='e'?' selected':'')+'>Exam first</option><option value="v"'+(st.m==='v'?' selected':'')+'>Evenly</option><option value="l"'+(st.m==='l'?' selected':'')+'>Lowest part first</option></select></div></div>';
+  var per=cats.map(function(c){var x={}; if(!rzCatAdd(s,c,x,1))return null; var g=rzSimD(s,t,x); return [c.n,r2((g.pct||0)-(now.pct||0))];}).filter(function(x){return x&&x[1]>0;});
+  h+='<p class="rzmath">'+(need===null?'':'<b>'+tg.toFixed(2)+'</b> needs <b>'+need+'%</b>. ')+'Now <b>'+(now.pct===null?'\u2013':now.pct+'%')+'</b>'+
+    (need!==null&&now.pct!==null?(now.pct>=need?', already there.':': short by <b>'+r2(need-now.pct)+'</b>.'):'.')+
+    (per.length?' One point adds: '+per.map(function(p){return p[0].toLowerCase()+' '+p[1];}).join(', ')+'.':'')+'</p>';
+  if(!rzOk(now,tg))h+='<div class="flex" style="gap:8px;margin:0 0 8px"><button class="btn" data-rzfill="'+sid+'">Fill it in</button>'+(add?'<button class="btn ghost" data-rzclr="'+sid+'">Clear</button>':'')+'</div>';
+  else if(add)h+='<div class="flex" style="gap:8px;margin:0 0 8px"><button class="btn ghost" data-rzclr="'+sid+'">Clear</button></div>';
+  /* every part: now, - +, after */
+  h+='<table class="gb rzt rzt2"><thead><tr><th></th><th>Now</th><th aria-label="Change"></th><th>After</th></tr></thead><tbody>'+GW.map(function(w){
+    var c0=now.c[w[0]], c1=after.c[w[0]], cat=cats.filter(function(c){return c.c===w[0];})[0], ch=c0&&c1&&r2(c0.got)!==r2(c1.got);
+    var ctl='<td class="rzctl">'+(cat?'<button class="rzpm" data-rzpm="'+sid+'|'+w[0]+'|-1" aria-label="One point less on '+esc(w[1])+'"'+(cat.its.some(function(it){return Object.prototype.hasOwnProperty.call(d,it.id);})?'':' disabled')+'>\u2212</button><button class="rzpm" data-rzpm="'+sid+'|'+w[0]+'|1" aria-label="One point more on '+esc(w[1])+'"'+(rzRoom(s,cat,d)>=1?'':' disabled')+'>+</button>'
+      :'<span class="rzlock" title="'+(w[0]==='at'?'Attendance comes from Roll call':'Class participation comes from '+(cpSrc()==='t'?'the Roll call tally':'card scans'))+'">\ud83d\udd12</span>')+'</td>';
+    var det=cat?cat.its.filter(function(it){return Object.prototype.hasOwnProperty.call(d,it.id);}).map(function(it){var b=gbScore(it.id,s.id); return esc(it.n)+': '+(b===null?'blank':b)+' \u2192 '+d[it.id];}).join('<br>'):'';
+    return '<tr'+(ch?' class="rzch"':'')+'><td>'+w[1]+'</td><td>'+rzCell(c0,w[2])+'</td>'+ctl+'<td>'+rzCell(c1,w[2])+'</td></tr>'+(det?'<tr class="rzch rzdet"><td colspan="4">'+det+'</td></tr>':'');}).join('')+
+    '<tr class="gtot"><td>'+(now.full?'Grade':'Grade so far')+'</td><td>'+gradeCell(now.r,now.full)+'<div class="sub">'+(now.pct===null?'':now.pct+'%')+'</div></td><td></td><td>'+gradeCell(after.r,after.full)+'<div class="sub">'+(after.pct===null?'':after.pct+'%')+'</div></td></tr></tbody></table>';
+  if(!now.full)h+='<p class="mute" style="margin:6px 0 0">The '+TN[t]+' still lacks some parts, so this is worked out on the grade so far.</p>';
+  /* apply */
+  if(add>0){
+    var reach=rzOk(after,tg);
+    h+='<p style="margin:10px 0 4px"><b>+'+rzFmtPts(add)+'</b> in all \u2192 <b>'+fmtR(after.r)+'</b>'+(reach?'':' <span class="mute">(not yet '+tg.toFixed(2)+(Object.keys(d).length&&cats.every(function(c){return rzRoom(s,c,d)<1;})?'; every score is at full marks':'')+')</span>')+'.</p>';
+    var acts=[], rate=stRate(), cost=r2(add*rate);
+    if(stampsOn()){var x=totals()[s.id]||{sum:0,used:0}, avail=Math.max(0,r2(overall(s,x.sum,x.used))), capLeft=stCapOn()?Math.max(0,r2(stCap()-rzUsedInTerm(s,t)-((stBonus(s,t)||{}).add||0))):null;
+      if(cost<=avail+1e-9&&(capLeft===null||add<=capLeft+1e-9))acts.push('<button class="btn" data-rzgo="'+sid+'|1">Apply, using '+cost+' stamp point'+(cost===1?'':'s')+'</button>');
+      else h+='<p class="mute" style="margin:0 0 6px">'+esc(s.name.split(',')[0])+' has '+avail+' stamp point'+(avail===1?'':'s')+(capLeft!==null?' and room for +'+capLeft+' this term':'')+'; this needs '+cost+'.</p>';}
+    acts.push('<button class="btn'+(acts.length?' ghost':'')+'" data-rzgo="'+sid+'|0">Apply'+(stampsOn()?' without stamps':'')+'</button>');
+    h+='<div class="flex" style="gap:8px">'+acts.join('')+'</div>';
+  } else if(rzOk(now,tg))h+='<p style="margin:8px 0 0"><b>Already at '+fmtR(now.r)+'</b>, which reaches '+tg.toFixed(2)+'.</p>';
+  /* what was given before in this term */
+  var prev=rzItemsFor(s,t).filter(function(it){return gbAdd(it.id,s.id);});
+  if(prev.length)h+='<div class="note" style="margin:10px 0 0"><b>Given before in the '+TN[t]+'</b>'+prev.map(function(it){var ax=gbAdd(it.id,s.id), su=ax.h.reduce(function(p,e){return p+(Number(e.u)||0);},0);
+      return '<div class="flex" style="justify-content:space-between;align-items:center;gap:8px;margin-top:4px"><span>'+esc(it.n)+': '+(ax.f===null||ax.f===undefined?'blank':r2(ax.f))+' \u2192 '+gbScore(it.id,s.id)+(su?' <span class="mute">('+r2(su)+' stamp points)</span>':'')+'</span><button class="btn ghost" style="padding:4px 10px" data-rzundo="'+esc(it.id)+'|'+sid+'">'+(armed==='rzu'+it.id+s.id?'Tap again':'Undo')+'</button></div>';}).join('')+'</div>';
+  /* typing one score directly */
+  var items=rzItemsFor(s,t), ti=items.filter(function(x){return x.id===st.it;})[0]||items[items.length-1];
+  h+='<details class="rzput"'+(st.tv!==undefined?' open':'')+'><summary>Type a score instead</summary><div class="flex" style="gap:8px;flex-wrap:wrap"><select data-rzit="'+sid+'" aria-label="Score">'+items.map(function(it){var v=gbScore(it.id,s.id); return '<option value="'+esc(it.id)+'"'+(it.id===ti.id?' selected':'')+'>'+esc(it.n)+' \u00b7 '+(v===null?'blank':v)+'/'+it.mx+'</option>';}).join('')+'</select>'+
+    '<input type="number" id="rzv_'+sid+'" min="0" max="'+ti.mx+'" step="any" inputmode="decimal" style="max-width:100px" value="'+(st.tv!==undefined?esc(st.tv):'')+'" aria-label="New score"><button class="btn ghost" data-rzputv="'+sid+'|'+esc(ti.id)+'">Save score</button></div></details>';
+  return h;
+}
+/* save the After column: every changed score at once, kept with the score before it (Undo per score) */
+function rzGo(sid,useSt){
+  if(!db){toast('Saving is not available in this view');return;}
+  var s=students().filter(function(x){return x.id===sid;})[0]; if(!s)return;
+  var st=rzState(s), t=st.t, d=st.d, ids=Object.keys(d), rate=stRate(); if(!ids.length){toast('Nothing to add');return;}
+  var add=rzAdded(s,d);
+  if(useSt){var x=totals()[s.id]||{sum:0,used:0}, avail=overall(s,x.sum,x.used); if(r2(add*rate)>avail+1e-9){toast('Not enough stamp points');return;}}
+  var ts=Date.now(), p=Promise.resolve(), parts=[];
+  ids.forEach(function(id,i){var it=GB.items[id]||{}, base=gbScore(id,sid), nv=d[id], a=r2(nv-(base||0)); if(!(a>0))return;
+    var u=useSt?r2(a*rate):0, awId=useSt?awNewId(ts+i):'';
+    p=p.then(function(){return useSt?awSave({id:awId,sid:sid,pts:-u,ts:ts+i,adj:true}):null;}).then(function(){
+      var prev=gbAdd(id,sid), step={a:a,u:u,r:useSt?rate:0,at:ts,aw:awId,set:base===null?1:0}, rec=prev?{f:prev.f,h:prev.h.concat([step])}:{f:base,h:[step]};
+      var w={s:{},x:{}}; w.s[sid]=nv; w.x[sid]=rec;
+      var m=GB.sc[id]||(GB.sc[id]={}); m[sid]=nv; (GB.x[id]||(GB.x[id]={}))[sid]=rec; GB.pend[id]=1;
+      parts.push((it.n||'score')+' '+(base===null?'blank':base)+' \u2192 '+nv);
+      return db.raw.merge('gbs',id,w).then(function(){gbOk(id);}).catch(function(e){gbFail(id,e);});});});
+  p.then(function(){fresh(); var g=gradeOf(s,t); st.d={};
+    logEv('score','Consideration for '+s.name+' ('+TN[t]+'): '+parts.join(', ')+(useSt?' using '+r2(add*rate)+' stamp points':'')+'; grade now '+fmtR(g.r),sid);
+    toast('+'+rzFmtPts(add)+' \u00b7 '+TN[t]+' grade '+fmtR(g.r)); render();})
+   .catch(function(e){toast('Not saved ('+((e&&e.code)||'error')+')');});
 }
 function rzHtml(s){return '<div class="rzbox" id="rz_'+esc(s.id)+'">'+rzBody(s)+'</div>';}
 function rzRedraw(sid){var el=document.getElementById('rz_'+sid), s=students().filter(function(x){return x.id===sid;})[0]; if(el&&s){el.innerHTML=rzBody(s); bindRz(el);}}
@@ -4645,8 +4762,16 @@ function rzUndo(id,sid){
    .catch(function(e){gbFail(id,e);});
 }
 function bindRz(root){
-  Array.prototype.forEach.call(root.querySelectorAll('[data-rzt]'),function(b){b.onclick=function(e){e.stopPropagation(); var p=b.getAttribute('data-rzt').split('|'); var st=RZ[p[0]]||(RZ[p[0]]={}); st.t=p[1]; st.it=null; rzRedraw(p[0]);};});
-  Array.prototype.forEach.call(root.querySelectorAll('[data-rzit]'),function(el){el.onchange=function(){var sid=el.getAttribute('data-rzit'); (RZ[sid]||(RZ[sid]={})).it=el.value; rzRedraw(sid);};});
+  Array.prototype.forEach.call(root.querySelectorAll('[data-rzt]'),function(b){b.onclick=function(e){e.stopPropagation(); var p=b.getAttribute('data-rzt').split('|'); var st=RZ[p[0]]||(RZ[p[0]]={}); st.t=p[1]; st.it=null; st.d={}; rzRedraw(p[0]);};});
+  var stOf=function(sid){return rzState(students().filter(function(x){return x.id===sid;})[0]||{id:sid});};
+  Array.prototype.forEach.call(root.querySelectorAll('[data-rzq]'),function(b){b.onclick=function(){var p=b.getAttribute('data-rzq').split('|'), st=stOf(p[0]); st.tg=Number(p[1]); st.tgs=undefined; rzRedraw(p[0]);};});
+  Array.prototype.forEach.call(root.querySelectorAll('[data-rzm]'),function(el){el.onchange=function(){var sid=el.getAttribute('data-rzm'); stOf(sid).m=el.value; saveConfig({rzMode:el.value}); rzRedraw(sid);};});
+  Array.prototype.forEach.call(root.querySelectorAll('[data-rzfill]'),function(b){b.onclick=function(){var sid=b.getAttribute('data-rzfill'), s=students().filter(function(x){return x.id===sid;})[0]; if(!s)return; var st=rzState(s); st.d=rzFill(s,st.t,st.tg,st.m); rzRedraw(sid);};});
+  Array.prototype.forEach.call(root.querySelectorAll('[data-rzclr]'),function(b){b.onclick=function(){var sid=b.getAttribute('data-rzclr'); stOf(sid).d={}; rzRedraw(sid);};});
+  Array.prototype.forEach.call(root.querySelectorAll('[data-rzpm]'),function(b){b.onclick=function(){var p=b.getAttribute('data-rzpm').split('|'), s=students().filter(function(x){return x.id===p[0];})[0]; if(!s)return; var st=rzState(s), cat=rzCats(s,st.t).filter(function(c){return c.c===p[1];})[0]; if(!cat)return;
+    if(p[2]==='1')rzCatAdd(s,cat,st.d,1); else rzCatSub(s,cat,st.d,1); rzRedraw(p[0]);};});
+  Array.prototype.forEach.call(root.querySelectorAll('[data-rzgo]'),function(b){b.onclick=function(){var p=b.getAttribute('data-rzgo').split('|'); rzGo(p[0],p[1]==='1');};});
+  Array.prototype.forEach.call(root.querySelectorAll('[data-rzit]'),function(el){el.onchange=function(){var sid=el.getAttribute('data-rzit'); var st=RZ[sid]||(RZ[sid]={}); st.it=el.value; st.tv=''; rzRedraw(sid);};});
   Array.prototype.forEach.call(root.querySelectorAll('[data-rztg]'),function(el){
     var go=function(){var sid=el.getAttribute('data-rztg'), st=RZ[sid]||(RZ[sid]={}), v=Number(el.value); st.tgs=el.value; if(v>=1&&v<=5){st.tg=v; var pos=el.selectionStart; rzRedraw(sid); var n=document.getElementById('rztg_'+sid); if(n){n.focus(); try{n.setSelectionRange(pos,pos);}catch(x){}}}};
     el.oninput=go;});
