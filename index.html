@@ -43,6 +43,8 @@ button:disabled{opacity:.45;cursor:default}
 .stat:first-child{border-left:0;padding-left:0}
 .stat b{display:block;font:600 36px/1 var(--serif)}
 .stat .mute{display:block;margin-top:6px;font-size:13px}
+.stat .sm{margin-top:2px;font-size:12px;line-height:1.3}
+.cirow{background:var(--soft,#eef5f2);border-radius:8px;padding:6px 8px;margin:4px 0}
 [hidden]{display:none!important}
 .sub{font:600 15px/1.3 var(--serif);margin-top:20px;padding-bottom:6px;border-bottom:1px solid var(--line)}
 details.per{border:1px solid var(--line);border-radius:3px;margin-top:9px;padding:11px 13px;background:var(--bg)}
@@ -109,7 +111,7 @@ details.per{border-radius:12px}
 <div class="card" id="res" hidden>
 <div class="who">Record of</div><div class="name" id="nm"></div>
 <div id="aw"></div><div id="mw"></div>
-<div class="grid"><div class="stat" id="tt"><b id="t"></b><span class="mute">Total points</span></div><div class="stat" id="pt" hidden><b id="pc"></b><span class="mute" id="pl">Class participation</span></div><div class="stat" id="atl" hidden><b id="ac"></b><span class="mute">Attendance</span></div></div>
+<div class="grid"><div class="stat" id="tt"><b id="t"></b><span class="mute">Stamp points</span><span class="mute sm">not part of your grade</span></div><div class="stat" id="pt" hidden><b id="pc"></b><span class="mute" id="pl">Class participation</span><span class="mute sm" id="pci" hidden></span></div><div class="stat" id="atl" hidden><b id="ac"></b><span class="mute">Attendance</span><span class="mute sm" id="aci" hidden></span></div></div>
 <div id="hs"></div>
 <div id="ps"></div>
 <div id="as"></div>
@@ -133,7 +135,7 @@ function norm(x){return String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/
 function hex(b){return Array.prototype.map.call(new Uint8Array(b),function(v){return ('0'+v.toString(16)).slice(-2);}).join('');}
 function unb64(x){var r=atob(x),a=new Uint8Array(r.length);for(var i=0;i<r.length;i++)a[i]=r.charCodeAt(i);return a;}
 function fail(m){var e=$('err');e.textContent=m;e.hidden=false;}
-function idle(){$('go').disabled=!data;$('go').textContent='Show my points';}
+function idle(){$('go').disabled=!data;$('go').textContent='Show my record';}
 /* From version 3 the slow step uses only the ID and the code; the name is mixed in afterwards.
    Older published data (version 1 and 2) still works, so a half-finished upload never locks anyone out. */
 function derive(id,cd,nn,v,it,salt){
@@ -148,12 +150,24 @@ function derive(id,cd,nn,v,it,salt){
   });
 }
 getJ('manifest','student-data.json')
-.then(function(d){data=d;idle();if(d.sch){var iq=document.querySelectorAll('.inst');for(var ii=0;ii<iq.length;ii++)iq[ii].textContent=d.sch;}if(Number(d.n)===0){data=null;$('go').disabled=true;$('go').textContent='Not available yet';fail('Your instructor has not published this semester\'s records yet. Check again later.');}var ue=$('upd'); if(ue&&d.at)ue.textContent='Last updated '+new Date(d.at).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});})
+.then(function(d){data=d;idle();if(d.sch){var iq=document.querySelectorAll('.inst');for(var ii=0;ii<iq.length;ii++)iq[ii].textContent=d.sch;}if(Number(d.n)===0){data=null;$('go').disabled=true;$('go').textContent='Not available yet';fail('Your instructor has not published this semester\'s records yet. Check again later.');}var ue=$('upd'); if(ue&&d.at){var du=new Date(d.at); ue.textContent='Last updated '+hDay(du.getFullYear()*10000+(du.getMonth()+1)*100+du.getDate())+', '+du.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});}})
 .catch(function(){$('go').textContent='Unavailable';fail(window.__nolink?'This link is not complete. Ask your teacher for the full lookup link.':'Could not load the points data. Please try again later.');});
 var PN={p:'Prelim',m:'Midterm',s:'Semi-final',f:'Final'}, CN=[['q','Quizzes','Q'],['a','Activities','A'],['o','Class participation','O'],['j','Projects','P']];
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e;}
 function of(a,b){return b!=null?a+' / '+b:String(a);}
-function hDay(n){if(!n)return 'No date'; var y=Math.floor(n/10000),m=Math.floor(n/100)%100,d=n%100; return new Date(y,m-1,d).toLocaleDateString([], {weekday:'short',year:'numeric',month:'short',day:'numeric'});}
+var WDN=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'], MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function hDay(n){if(!n)return 'No date'; var y=Math.floor(n/10000),m=Math.floor(n/100)%100,d=n%100, dt=new Date(y,m-1,d); return WDN[dt.getDay()]+' '+d+' '+MON[m-1]+' '+y;}
+function rr(x){return Math.round(x*100)/100;}
+/* totals brought in from a class record: [got, out of, replaces the app's own days] per term */
+function ciTot(c,skip){var g=0,m=0; Object.keys(c||{}).forEach(function(t){if(skip&&skip(t))return; g+=c[t][0]; m+=c[t][1];}); return [rr(g),rr(m)];}
+var TKL=['p','m','s','f'];
+function tmOf(n,ts){var k=0; if(ts)for(var i=1;i<4;i++){if(ts[i]&&n>=ts[i])k=i;} return TKL[k];}
+/* the term groups of a list, newest first, with any term that has only a class record total */
+function tmGroupsCi(rows,ts,c){
+  var g=tmGroups(rows,ts); if(!ts||!c)return g.map(function(x){return [x[0],x[1],x[0]?TKL[TMN.indexOf(x[0])]:null];});
+  var out=TKL.map(function(t,i){var f=g.filter(function(x){return x[0]===TMN[i];})[0]; return [TMN[i],f?f[1]:[],t];}).filter(function(x){return x[1].length||(c&&c[x[2]]);});
+  return out.reverse();
+}
 function renderHist(h,bo){
   var box=$('hs'); box.textContent=''; h=h||[];
   var st=h.filter(function(e){return e[1]>0;}), us=h.filter(function(e){return e[1]<0;});
@@ -195,39 +209,54 @@ function tmGroups(rows,ts){
   var g=[]; rows.forEach(function(r){var k=0,i; for(i=1;i<4;i++){if(ts[i]&&r[0]>=ts[i])k=i;} var last=g[g.length-1]; if(!last||last[0]!==TMN[k]){last=[TMN[k],[]];g.push(last);} last[1].push(r);});
   return g;
 }
-function hDayS(n){if(!n)return 'No date'; var y=Math.floor(n/10000),m=Math.floor(n/100)%100,d=n%100; return new Date(y,m-1,d).toLocaleDateString([], {weekday:'short',month:'short',day:'numeric'});}
-function renderAtt(a,ts){
-  var box=$('as'), tile=$('atl'); if(!box)return; box.textContent=''; if(tile)tile.hidden=true;
-  if(!a||!a.d)return;
-  var att=(a.p||0)+(a.l||0);
-  if(tile){$('ac').textContent=att+' / '+a.d; tile.hidden=false;}
-  var d=el('details','per'), sm=el('summary',null,'Attendance');
-  sm.appendChild(el('span','chip',att+' of '+a.d+' day'+(a.d===1?'':'s')));
-  d.appendChild(sm);
+function hDayS(n){return hDay(n);}
+function ciRow(d,x,what,term){var row=el('div','crow cirow'); row.appendChild(el('span',null,'From the class record'+(term?' ('+term+')':''))); row.appendChild(el('span','mute',x[0]+' of '+x[1]+(what?' '+what:'')+(x[2]?' \u00b7 used instead of the days below':''))); d.appendChild(row);}
+function renderAtt(a,ts,ci){
+  var box=$('as'), tile=$('atl'); if(!box)return; box.textContent=''; if(tile)tile.hidden=true; $('aci').hidden=true;
+  var C=ci&&ci.at&&Object.keys(ci.at).length?ci.at:null;
+  if((!a||!a.d)&&!C)return; a=a||{d:0};
   var NM={p:'Present',l:'Late',x:'Excused',a:'Absent','-':'Not marked'}, rows=[];
   if(a.dd&&a.k)rows=a.dd.map(function(x,i){return [x,a.k.charAt(i)||'-'];}).sort(function(x,y){return y[0]-x[0];});
-  tmGroups(rows,ts).forEach(function(g){
+  /* a term whose class record total replaces the app's days: those days do not count */
+  var live=rows.filter(function(r){var t=tmOf(r[0],ts); return !(C&&C[t]&&C[t][2]);});
+  var att=live.filter(function(r){return r[1]==='p'||r[1]==='l';}).length, nd=live.length, ct=C?ciTot(C):null;
+  if(tile){tile.hidden=false;
+    if(nd){$('ac').textContent=att+' / '+nd; if(ct){$('aci').textContent='+ '+ct[0]+' / '+ct[1]+' class record'; $('aci').hidden=false;}}
+    else {$('ac').textContent=ct[0]+' / '+ct[1]; $('aci').textContent='class record'; $('aci').hidden=false;}}
+  var d=el('details','per'), sm=el('summary',null,'Attendance');
+  sm.appendChild(el('span','chip',(nd?att+' of '+nd+' day'+(nd===1?'':'s'):'')+(ct?(nd?' + ':'')+ct[0]+' of '+ct[1]+' from the class record':'')));
+  d.appendChild(sm);
+  tmGroupsCi(rows,ts,C).forEach(function(g){
     var c={a:0,l:0,x:0}; g[1].forEach(function(r){if(c[r[1]]!==undefined)c[r[1]]++;});
     var line=[g[0]].concat(c.a?[c.a+' absent']:[],c.l?[c.l+' late']:[],c.x?[c.x+' excused']:[]).filter(Boolean);
     if(line.length)d.appendChild(el('div','ahd',line.join(' \u00b7 ')));
+    if(C&&g[2]&&C[g[2]])ciRow(d,C[g[2]],'days');
     g[1].forEach(function(r){var row=el('div','crow'); row.appendChild(el('span',null,hDayS(r[0]))); row.appendChild(el('span','ast a'+(r[1]==='-'?'n':r[1]),NM[r[1]]||r[1])); d.appendChild(row);});
   });
+  if(C&&!ts){var first=d.querySelector('summary'); var tmp=el('div'); ciRow(tmp,ct,'days'); first.parentNode.insertBefore(tmp.firstChild,first.nextSibling);}
   box.appendChild(d);
 }
-function renderPart(pd,pb,ts){
-  var box=$('ps'), tile=$('pt'); box.textContent=''; tile.hidden=true;
-  if(!pd||!pd.length||!pb)return;
-  var rows=pd.map(function(d,i){return [d,pb.charAt(i)==='1'];}).sort(function(a,b){return b[0]-a[0];});
-  var got=rows.filter(function(r){return r[1];}).length;
-  $('pc').textContent=got+' / '+rows.length; $('pl').textContent='Class participation';
-  tile.hidden=false;
-  var d=el('details','per'), sm=el('summary',null,'Participation');
-  sm.appendChild(el('span','chip',got+' of '+rows.length+' day'+(rows.length===1?'':'s')));
+function renderPart(pd,pb,ts,ci,ps){
+  var box=$('ps'), tile=$('pt'); box.textContent=''; tile.hidden=true; $('pci').hidden=true;
+  var C=ci&&ci.o&&Object.keys(ci.o).length?ci.o:null;
+  if((!pd||!pd.length||!pb)&&!C)return;
+  var rows=(pd||[]).map(function(d,i){return [d,(pb||'').charAt(i)==='1'];}).sort(function(a,b){return b[0]-a[0];});
+  var live=rows.filter(function(r){var t=tmOf(r[0],ts); return !(C&&C[t]&&C[t][2]);});
+  var got=live.filter(function(r){return r[1];}).length, nd=live.length, ct=C?ciTot(C):null, roll=ps==='t';
+  var YES=roll?'Took part':'Active', NO=roll?'\u2013':'Inactive';
+  $('pl').textContent='Class participation'; tile.hidden=false;
+  if(nd){$('pc').textContent=got+' / '+nd; if(ct){$('pci').textContent='+ '+ct[0]+' / '+ct[1]+' class record'; $('pci').hidden=false;}}
+  else {$('pc').textContent=ct[0]+' / '+ct[1]; $('pci').textContent='class record'; $('pci').hidden=false;}
+  var d=el('details','per'), sm=el('summary',null,'Class participation');
+  sm.appendChild(el('span','chip',(nd?got+' of '+nd+' day'+(nd===1?'':'s'):'')+(ct?(nd?' + ':'')+ct[0]+' of '+ct[1]+' from the class record':'')));
   d.appendChild(sm);
-  tmGroups(rows,ts).forEach(function(g){
-    var n=g[1].filter(function(r){return !r[1];}).length, line=[g[0]].concat(n?[n+' inactive']:[]).filter(Boolean);
+  if(roll)d.appendChild(el('p','mute','From the \u2713 your instructor gives in roll call.'));
+  if(C&&!ts)ciRow(d,ct,'');
+  tmGroupsCi(rows,ts,C).forEach(function(g){
+    var n=g[1].filter(function(r){return !r[1];}).length, line=[g[0]].concat(n?[n+(roll?' without \u2713':' inactive')]:[]).filter(Boolean);
     if(line.length)d.appendChild(el('div','ahd',line.join(' \u00b7 ')));
-    g[1].forEach(function(r){var row=el('div','crow'); row.appendChild(el('span',null,hDayS(r[0]))); row.appendChild(el('span','ast '+(r[1]?'ap':'aa'),r[1]?'Active':'Inactive')); d.appendChild(row);});
+    if(C&&ts&&g[2]&&C[g[2]])ciRow(d,C[g[2]],'');
+    g[1].forEach(function(r){var row=el('div','crow'); row.appendChild(el('span',null,hDayS(r[0]))); row.appendChild(el('span','ast '+(r[1]?'ap':'aa'),r[1]?YES:NO)); d.appendChild(row);});
   });
   box.appendChild(d);
 }
@@ -249,7 +278,10 @@ function renderSc(list){
         var it=el('div','items'); x.i.forEach(function(q){it.appendChild(el('span','chip2',c[2]+q[0]+': '+q[1]+(q[2]!=null?'/'+q[2]:(x.m!=null?'/'+x.m:''))));});
         row.appendChild(it); d.appendChild(row);
       });
-      if(p.at){var ra=el('div','crow'); ra.appendChild(el('b',null,'Attendance')); ra.appendChild(el('span','mute',p.at.s+(p.at.m!=null?' of '+p.at.m+' days':''))); d.appendChild(ra);}
+      if(p.at){var ra=el('div','crow'), atx; ra.appendChild(el('b',null,'Attendance'));
+        if(p.at.ci){var cs=rr(p.at.s-p.at.ci[0]), cm=rr(p.at.m-p.at.ci[1]); atx=p.at.ci[0]+' of '+p.at.ci[1]+' (class record)'+(cm>0?' + '+cs+' of '+cm+' days':'');}
+        else atx=p.at.s+(p.at.m!=null?' of '+p.at.m+' days':'');
+        ra.appendChild(el('span','mute',atx)); d.appendChild(ra);}
       if(p.e){var re=el('div','crow'); re.appendChild(el('b',null,'Major exam')); re.appendChild(el('span','mute',of(p.e.s,p.e.m)+(p.e.b?' (includes +'+p.e.b+' from stamp points)':''))); d.appendChild(re);}
       box.appendChild(d);
     });
@@ -281,10 +313,11 @@ $('f').onsubmit=function(ev){
     });
   }).then(function(pt){
     var r=JSON.parse(new TextDecoder().decode(pt));
-    renderHist(r.h,r.bo); renderPart(r.pd,r.pb,r.ts); if(r.po){$('pc').textContent=r.po[0]+' / '+r.po[1]; $('pl').textContent='Class participation'; $('pt').hidden=false;} renderAtt(r.at,r.ts); renderAw(r.aw); renderMw(r.mw); renderSc(r.sc); $('nm').textContent=r.name; $('t').textContent=r.t==null?'':r.t; $('tt').hidden=r.t==null;
-    var d=new Date(data.at); $('up').textContent='Updated '+d.toLocaleDateString([], {year:'numeric',month:'short',day:'numeric'});
+    renderHist(r.h,r.bo); renderPart(r.pd,r.pb,r.ts,r.po?null:r.ci,r.ps); if(r.po){$('pc').textContent=r.po[0]+' / '+r.po[1]; $('pl').textContent='Class participation'; $('pci').textContent='your instructor\u2019s score'; $('pci').hidden=false; $('pt').hidden=false;} renderAtt(r.at,r.ts,r.ci); renderAw(r.aw); renderMw(r.mw); renderSc(r.sc); $('nm').textContent=r.name; $('t').textContent=r.t==null?'':r.t;
+    $('tt').hidden=r.t==null||(Number(r.t)===0&&!(r.h&&r.h.length)&&!r.bo);
+    $('up').textContent='';
     $('f').hidden=true; $('res').hidden=false;
-  }).catch(function(e){fail(e&&e.message==='http'?'Could not load the points data. Please try again later.':'Student ID, code or name not recognized. Check them and try again.');}).then(idle);
+  }).catch(function(e){fail(e&&e.message==='http'?'Could not load the records. Please try again later.':'Student ID, code or name not recognized. Check them and try again. If you lost your code, ask your instructor.');}).then(idle);
 };
 $('back').onclick=function(){$('sid').value='';$('cd').value='';$('nmi').value='';$('res').hidden=true;$('f').hidden=false;};
 })();
