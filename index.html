@@ -179,7 +179,7 @@ function renderHist(h,bo){
   d.appendChild(sm);
   h.forEach(function(e){
     var row=el('div','crow'), v=e[1];
-    row.appendChild(el('b',null,v>0?('Stamp +'+v):'Points used \u2212'+(-v)));
+    row.appendChild(el('b',null,v>0?('Stamp +'+v):'Points used \u2212'+(-v)+(e[2]?' \u00b7 reward':'')));
     row.appendChild(el('span','mute',hDay(e[0])));
     d.appendChild(row);
   });

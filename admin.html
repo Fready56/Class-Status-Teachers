@@ -138,6 +138,12 @@ table.wt{border-collapse:collapse;margin:0 0 8px} table.wt td{padding:5px 18px 5
 #scanov.stamp .top{background:#7A5A12;border-bottom-color:#7A5A12}
 #scanov .stp{display:none;padding:10px 14px 12px;background:#121921}
 #scanov.stamp .stp{display:block}
+#scanov.use .top{background:#8A2F2F;border-bottom-color:#8A2F2F}#scanov.use .stp{display:block;overflow-y:auto}#scanov.use .vid{flex-basis:26%}#scanov.use.suon .vid,#scanov.use.suon #scst{display:none}
+#scanov .suw .stq{font-size:20px;margin-bottom:2px}.sui{font-size:14px;opacity:.85;margin-bottom:8px;line-height:1.4}.suwarn{background:#7A5A12;padding:6px 8px;border-radius:4px;margin-bottom:6px;font-size:14px}
+.surw,.suq{display:grid;gap:6px;margin-bottom:8px}.surw{grid-template-columns:1fr 1fr}.suq{grid-template-columns:repeat(5,1fr)}
+.surw button,.suq button{padding:9px 0;font-size:15px;font-weight:600;border-radius:4px;border:1px solid #3B4753;background:#1A222B;color:#F2F5F8}
+.surw button.on{background:#C9952B;border-color:#C9952B;color:#16202E}
+.sul{text-align:center;font-size:14px;margin:0 0 8px;min-height:18px}.sul.bad{color:#FF9C8F}
 #scanov .stl{font-size:13px;opacity:.75;margin-bottom:6px}
 #scanov .stg{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
 #scanov .stg button{padding:12px 0;font:600 22px/1 var(--serif);border-radius:4px;border:1px solid #3B4753;background:#1A222B;color:#F2F5F8}
@@ -846,7 +852,7 @@ function renderHist(h,bo){
   d.appendChild(sm);
   h.forEach(function(e){
     var row=el('div','crow'), v=e[1];
-    row.appendChild(el('b',null,v>0?('Stamp +'+v):'Points used \u2212'+(-v)));
+    row.appendChild(el('b',null,v>0?('Stamp +'+v):'Points used \u2212'+(-v)+(e[2]?' \u00b7 reward':'')));
     row.appendChild(el('span','mute',hDay(e[0])));
     d.appendChild(row);
   });
@@ -1092,6 +1098,10 @@ function scFlash(cls){var v=document.querySelector('#scanov .vid'); if(!v)return
 
 function scShow(cls,a,b){var r=document.getElementById('scres'); if(!r)return; clearTimeout(SC.rt); if(cls)scFlash(cls); if(cls)SC.rt=setTimeout(function(){var q=document.getElementById('scres'); if(q&&SC.stream){q.className='res';q.textContent='Ready for the next card';}},3500); r.className='res '+cls; r.innerHTML='';var x=document.createElement('div');x.textContent=a;r.appendChild(x); if(b){var y=document.createElement('small');y.textContent=b;r.appendChild(y);}}
 function scList(){
+  if(SC.open&&SC.mode==='stamp'){stList();return;}
+  if(SC.open&&SC.mode==='use'){suList();return;}
+  if(SC.open&&SC.mode==='score'){gbScanList();return;}
+  if(SC.open&&SC.mode==='omr'){omList();return;}
   var l=document.getElementById('sclst'); if(!l)return; l.innerHTML='';
   var h=document.getElementById('scn'); if(h){var cc=scCount(); h.textContent=(cc?cc.k+' of '+cc.n+' in \u00b7 '+(cc.b||'No block'):SC.log.length+' scanned this session')+(scanPending?' \u00b7 waiting to sync':''); h.classList.toggle('lnk',!!cc); h.onclick=cc?function(){scMissShow();}:null; h.title=cc?'See who is not scanned yet':'';}
   SC.log.slice(0,40).forEach(function(e){
@@ -1111,6 +1121,7 @@ function scHandle(text){
   if(!id){scBeep(false); scShow('bad','Not a student card','Read: '+String(text).slice(0,60)); return;}
   if(SC.mode==='score'){gbScanHit(id);return;}
   if(SC.mode==='stamp'){stHit(id);return;}
+  if(SC.mode==='use'){suHit(id);return;}
   var st=roster[id], day=scToday(), docId=day+'_'+id, use=scUse();
   if(blkOnId(id,st.blk,day)===null){scBeep(false); scShow('bad',st.name,'Marked as not enrolled today. If they are back, change it in Setup \u2192 Class list.'); return;}
   if(!db){scBeep(false); scShow('bad','Not saved','Saving is not available in this view'); return;}
@@ -1230,14 +1241,14 @@ function scOpen(){
     o.innerHTML='<div class="top"><b>Scan participation</b><span id="scn" style="font-size:13px;opacity:.8"></span><button id="scx">Close</button></div><div class="vid"><video id="scvid" playsinline webkit-playsinline muted autoplay></video><div class="box" id="scbox"></div></div><div id="scst" style="font-size:12px;padding:4px 14px;background:#111;opacity:.85">Starting camera…</div><div class="res" id="scres">Point the camera at a card</div><div class="lst" id="sclst"></div>';
     document.body.appendChild(o);
     document.getElementById('scx').onclick=function(){
-      if(!document.getElementById('scmiss')&&SC.mode!=='score'&&SC.mode!=='stamp'&&SC.mode!=='omr'&&(SC.log||[]).length){var cc=scCount(); if(cc&&cc.miss.length&&scMissShow())return;}
+      if(!document.getElementById('scmiss')&&SC.mode!=='score'&&SC.mode!=='stamp'&&SC.mode!=='use'&&SC.mode!=='omr'&&(SC.log||[]).length){var cc=scCount(); if(cc&&cc.miss.length&&scMissShow())return;}
       var mm=document.getElementById('scmiss'); if(mm)mm.remove(); scStop(); render();};
   }
-  var sm=SC.mode==='score', stm=SC.mode==='stamp', omm=SC.mode==='omr'; o.classList.toggle('score',sm); o.classList.toggle('stamp',stm); o.classList.toggle('omr',omm);
-  if(!document.getElementById('scomr')){var om=document.createElement('div'); om.className='omrp omrv'; om.id='scomr'; o.insertBefore(om,document.getElementById('sclst'));} var omb=document.getElementById('scomr'); if(omb){omb.style.display='none'; omb.innerHTML='';} var tb=o.querySelector('.top b'); if(tb)tb.textContent=sm?'Scan to score \u00b7 '+((GB.items[gbOpen]||{}).n||''):(stm?'Giving stamps':(omm?'Checking \u00b7 '+((GB.items[gbOpen]||{}).n||''):'Class participation'));
+  var sm=SC.mode==='score', stm=SC.mode==='stamp', omm=SC.mode==='omr', um=SC.mode==='use'; o.classList.toggle('score',sm); o.classList.toggle('stamp',stm); o.classList.toggle('omr',omm); o.classList.toggle('use',um);
+  if(!document.getElementById('scomr')){var om=document.createElement('div'); om.className='omrp omrv'; om.id='scomr'; o.insertBefore(om,document.getElementById('sclst'));} var omb=document.getElementById('scomr'); if(omb){omb.style.display='none'; omb.innerHTML='';} var tb=o.querySelector('.top b'); if(tb)tb.textContent=sm?'Scan to score \u00b7 '+((GB.items[gbOpen]||{}).n||''):(stm?'Giving stamps':um?'USING POINTS':(omm?'Checking \u00b7 '+((GB.items[gbOpen]||{}).n||''):'Class participation'));
   if(!document.getElementById('scstp')){var sp=document.createElement('div'); sp.className='stp'; sp.id='scstp'; o.insertBefore(sp,document.getElementById('sclst'));}
   if(!document.getElementById('sckp')){var kp=document.createElement('div'); kp.className='kp'; kp.id='sckp'; o.insertBefore(kp,document.getElementById('sclst'));}
-  o.classList.add('on'); SC.open=true; SC.last=''; SC.frames=0; SC.err=''; SC.hold=0; SC.cur=null; SC.ask=null; if(sm){gbScanList(); gbKp();} else if(stm){stBar(); stList();} else if(omm){omList();} else scList();
+  o.classList.add('on'); SC.open=true; SC.last=''; SC.frames=0; SC.err=''; SC.hold=0; SC.cur=null; SC.ask=null; SC.ucur=null; if(sm){gbScanList(); gbKp();} else if(stm){stBar(); stList();} else if(um){suPanel(); suList();} else if(omm){omList();} else scList();
   if(omm){omCamUI(); if(OMCAM==='photo'){omCamStop(); var st1=document.getElementById('scst'); if(st1)st1.textContent=''; scShow('','Ready','Tap Take photo, photograph one answer sheet, then the next'); return;}} else {var otb=document.getElementById('omtb'); if(otb)o.classList.remove('photo');}
   if(!window.isSecureContext||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){scShow('bad','Camera not available','Open this page directly in Chrome or Safari (not inside Messenger, Facebook or another app)'); return;}
   SC.det=null; try{ if(window.BarcodeDetector)SC.det=new BarcodeDetector({formats:['qr_code']}); }catch(e){SC.det=null;}
@@ -1248,7 +1259,7 @@ function scOpen(){
       SC.stream=st; var v=document.getElementById('scvid'); v.srcObject=st;
       var go=function(){v.play().catch(function(){}); if(SC.mode==='omr')setTimeout(function(){omCamCheckRes(v);},800);};
       go(); v.onloadedmetadata=go;
-      scShow('', 'Ready',SC.mode==='score'?'Scan the student card on the first paper':(SC.mode==='stamp'?'Pick the points, then scan a card':(SC.mode==='omr'?'Hold an answer sheet flat with its four black corner squares in view':'Hold ONE QR code in the middle of the frame, fairly close'))); scStatus(); clearTimeout(SC.timer); scLoop();
+      scShow('', 'Ready',SC.mode==='score'?'Scan the student card on the first paper':(SC.mode==='stamp'?'Pick the points, then scan a card':SC.mode==='use'?'Scan a student\u2019s card to see their points':(SC.mode==='omr'?'Hold an answer sheet flat with its four black corner squares in view':'Hold ONE QR code in the middle of the frame, fairly close'))); scStatus(); clearTimeout(SC.timer); scLoop();
     }).catch(next);
   }
   next(null);
@@ -1269,7 +1280,9 @@ function viewScanTab(){
   var days=scToday(), todayN=Object.keys(scanDocs).filter(function(k){return scanDocs[k].day===days;}).length, tot=Object.keys(scanDocs).length, ask=((scAsk==='t'&&todayN)||(scAsk==='a'&&tot))?scAsk:null;
   return (stampsOn()?'<div class="card"><h2>Give stamps</h2><p class="mute" style="margin-top:0">Pick 1 to 5 points, then scan each student\'s card. The points stay picked until you change them. Scanning the same card again within a minute asks before giving another stamp, and every stamp has an Undo.</p>'+
     '<p class="mute" style="margin:0">Stamps and class participation are kept apart: a stamp never counts as taking part, and a participation scan never gives a stamp.</p>'+
-    '<div class="flex" style="margin-top:6px"><button class="btn" id="stopen">Open stamp scanner</button></div></div>':'')+
+    '<div class="flex" style="margin-top:6px"><button class="btn" id="stopen">Open stamp scanner</button></div></div>'+
+    '<div class="card"><h2>Use points</h2><p class="mute" style="margin-top:0">Scan a student\u2019s card to see their points, type how many to use, then tap Use. Nothing is taken until you tap Use, and every use has an Undo.'+(stAutoOn()?' Each time, choose On the exam (goes onto the major exam of this term) or Reward only.':'')+'</p>'+koboDupNote()+
+    '<div class="flex" style="margin-top:6px"><button class="btn" id="suopen">Open points scanner</button></div></div>':'')+
     (!scanOn()?'':'<div class="card"><h2>'+(scUse()==='a'?'Scan attendance':scUse()==='b'?'Scan participation and attendance':'Scan participation')+'</h2>'+(scUse()!=='p'?'<p class="mute" style="margin-top:0">Each scan marks the student present in today\'s roll call for their block, or late once '+scLateMin()+' minutes have passed since the class start'+(scUse()==='b'?', and counts class participation too':'')+'. Change this in Setup \u2192 Grading.</p>':'')+'<p class="mute" style="margin-top:0">Camera scans each student card and counts that student as taking part today. One scan per student per day; scanning twice does nothing. This is class participation, not your roll call, and no stamps are given here.</p>'+
     '<div class="flex"><button class="btn" id="scopen">Open scanner</button></div>'+scAttFinish()+
     '<p class="mute">Today: <b>'+todayN+'</b> scanned. All time from this scanner: '+tot+'.'+(scanPending?' <b>Some scans are waiting to sync.</b>':'')+'</p>'+
@@ -1288,9 +1301,9 @@ var grpLast={totalsg:'totals',setup:'roster',care:'fix'};
 function grpOf(t){for(var g in GROUPS){if(GROUPS[g].some(function(x){return x[0]===t;}))return g;} return null;}
 var blk='', pv=null, tq='';
 var loaded={roster:false,awards:false,config:false,imp:false}, slow=false, ready=false;
-var APP_VER='2026-12-26 v76', PST={ok:null,err:'',keep:null}, NOCOPY=false, UPD=null;
+var APP_VER='2026-12-26 v77', PST={ok:null,err:'',keep:null}, NOCOPY=false, UPD=null;
 var draft={rjoin:'',roster:'',rblk:null,link:null,form:null,csv:'',period:'',subj:undefined};
-var busy=false, usedraft='', useBusy=false, lastAw={};
+var busy=false, usedraft='', useBusy=false, userw=false, lastAw={};
 
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function $(s){return document.querySelector(s);}
@@ -1426,7 +1439,7 @@ function toast(msg, undoRef){
 var AW={leg:[],legOk:false,day:[],dayOk:false,where:{},legacyOnly:false,ruleNote:false,mig:false,migAt:0,migMsg:''};
 function awB(sid){return (parseInt(String(sid).replace(/\D/g,''),10)||0)%4;}
 function awDocId(ts,sid){return ymdOf(ts)+'_'+awB(sid);}
-function awRec(e){var r={sid:e.sid,pts:Number(e.pts)||0,ts:Number(e.ts)||0}; if(e.adj)r.adj=true; return r;}
+function awRec(e){var r={sid:e.sid,pts:Number(e.pts)||0,ts:Number(e.ts)||0}; if(e.adj)r.adj=true; if(e.adj&&e.rw)r.rw=1; return r;}
 function awNewId(ts){return 'a'+Number(ts).toString(36)+Math.random().toString(36).slice(2,7);}
 /* the one list the whole app reads. While a stamp is being moved it exists in both places with the same id:
    the old record counts until it is deleted, so nothing is ever counted twice */
@@ -1440,7 +1453,7 @@ function awFromDay(rows){
   var out=[], where={};
   rows.forEach(function(r){var e=(r.data&&r.data.e)||{};
     Object.keys(e).forEach(function(id){var o=e[id]; if(!o||typeof o!=='object')return;
-      out.push({id:id,sid:o.sid,pts:Number(o.pts)||0,ts:Number(o.ts)||0,adj:!!o.adj,doc:r.id}); where[id]=r.id;});});
+      out.push({id:id,sid:o.sid,pts:Number(o.pts)||0,ts:Number(o.ts)||0,adj:!!o.adj,rw:!!(o.adj&&o.rw),doc:r.id}); where[id]=r.id;});});
   AW.day=out; Object.keys(where).forEach(function(k){AW.where[k]=where[k];});
 }
 function awRuleNote(){
@@ -1475,7 +1488,7 @@ function awMigrate(force){
   var legacy=null, LIMIT=3000;
   return db.collection('awards').serverGet().then(function(s){
     if(s.metadata&&s.metadata.fromCache)throw new Error('offline');
-    legacy=s.docs.map(function(d){var o=d.data()||{}; return {id:d.id,sid:o.sid,pts:Number(o.pts)||0,ts:Number(o.ts)||0,adj:!!o.adj};})
+    legacy=s.docs.map(function(d){var o=d.data()||{}; return {id:d.id,sid:o.sid,pts:Number(o.pts)||0,ts:Number(o.ts)||0,adj:!!o.adj,rw:!!(o.adj&&o.rw)};})
       .filter(function(a){return a.sid&&a.ts;}).slice(0,LIMIT);
     if(!legacy.length)return null;
     /* write them into day records, one write per day record */
@@ -1529,27 +1542,41 @@ function award(id, pts){
     toast('Not saved ('+((e&&e.code)||'error')+'). Only the owner can award points.');
   });
 }
+/* rw: a reward (not on an exam). Returns {ok,msg} or {ok,amt,av,left,note,exam} */
+function stUseCheck(id,amt,rw){
+  var s=roster[id]; if(!s)return {ok:false,msg:'Not in the class list'};
+  amt=Math.round(Number(amt)*100)/100;
+  if(!isFinite(amt)||amt<=0)return {ok:false,msg:'Enter the points to use'};
+  var x=totals()[id]||{sum:0,used:0}, av=overall(s,x.sum,x.used);
+  if(amt>av+1e-9)return {ok:false,msg:'Only '+av+' points available',av:av};
+  var stu=Object.assign({id:id},s), tt=termOf(ymdOf(Date.now())), ex=stAutoOn()&&!rw, fit=ex&&tt?stUseFit(stu,tt,amt):null, note='';
+  if(ex&&!tt)note=' (today is outside the terms, so nothing goes onto an exam)';
+  if(fit){var rate=fit.rate;
+    if(Math.abs(amt/rate-Math.round(amt/rate))>1e-9&&Math.floor((stUsedPool(stu,tt)+amt)/rate+1e-9)===Math.floor(stUsedPool(stu,tt)/rate+1e-9))return {ok:false,msg:'At '+rate+' stamp points per score point, use '+rate+' or more',av:av};
+    if(fit.scored&&fit.fits<=0)return {ok:false,msg:(s.name||id)+'\u2019s '+fit.name+' is already at full marks or the limit; nothing more can be added',av:av};
+    if(fit.scored&&Math.floor(amt/rate+1e-9)>fit.fits)return {ok:false,msg:'Only +'+fit.fits+' more fits on '+fit.name+' (full marks or the limit). Use '+r2(fit.fits*rate)+' points',av:av};
+    note=!fit.exams?' \u2192 goes onto the '+TN[tt]+' major exam once it is added and scored':fit.scored?' \u2192 +'+fit.add+' on '+fit.name:' \u2192 goes onto '+fit.name+' once it has a score';}
+  if(stAutoOn()&&rw)note=' (reward, not on an exam)';
+  return {ok:true,amt:amt,av:av,left:r2(av-amt),note:note,exam:!!fit};
+}
+/* saves at once on this device: the promise only settles when the server answers, so nothing waits for it */
+function stUseSave(id,c,rw,how){
+  var s=roster[id]||{}, t0=Date.now(), e={id:awNewId(t0),sid:id,pts:-c.amt,ts:t0,adj:true}; if(rw)e.rw=1;
+  var p=awSave(e); fresh();
+  logEv('use','Used '+c.amt+' points from '+(s.name||id)+c.note+(how?' ('+how+')':''),id);
+  return {e:e,p:p};
+}
 function usePoints(id){
   if(!db){toast('Saving is not available in this view');return;}
   var s=roster[id]; if(!s)return;
-  var amt=Math.round(Number(usedraft)*100)/100;
-  if(!isFinite(amt)||amt<=0){toast('Enter the points to use');return;}
-  var x=totals()[id], av=overall(s,x.sum,x.used);
-  if(amt>av){toast('Only '+av+' points available');return;}
-  var stu=Object.assign({id:id},s), tt=termOf(ymdOf(Date.now())), fit=stAutoOn()&&tt?stUseFit(stu,tt,amt):null, note='';
-  if(fit){var rate=fit.rate;
-
-    if(Math.abs(amt/rate-Math.round(amt/rate))>1e-9&&Math.floor((stUsedPool(stu,tt)+amt)/rate+1e-9)===Math.floor(stUsedPool(stu,tt)/rate+1e-9)){toast('At '+rate+' stamp points per score point, use '+rate+' or more');return;}
-    if(fit.scored&&fit.fits<=0){toast((s.name||id)+'\u2019s '+fit.name+' is already at full marks or the limit; nothing more can be added');return;}
-    if(fit.scored&&Math.floor(amt/rate+1e-9)>fit.fits){toast('Only +'+fit.fits+' more fits on '+fit.name+' (full marks or the limit). Use '+r2(fit.fits*rate)+' points');return;}
-    note=!fit.exams?' \u2192 goes onto the '+TN[tt]+' major exam once it is added and scored':fit.scored?' \u2192 +'+fit.add+' on '+fit.name:' \u2192 goes onto '+fit.name+' once it has a score';}
+  var rw=!!(stAutoOn()&&userw), c=stUseCheck(id,usedraft,rw);
+  if(!c.ok){toast(c.msg);return;}
   if(useBusy)return; useBusy=true;
-  var t0=Date.now(), e={id:awNewId(t0),sid:id,pts:-amt,ts:t0,adj:true};
-  awSave(e).then(function(){
-    usedraft=''; fresh(); logEv('use','Used '+amt+' points from '+(s.name||id)+note,id); toast('Used '+amt+' from '+(s.name||id)+note,awRef(e.id));
-  }).catch(function(e){
-    toast('Not saved ('+((e&&e.code)||'error')+'). Only the owner can use points.');
-  }).then(function(){useBusy=false;});
+  var r=stUseSave(id,c,rw);
+  usedraft=''; userw=false;
+  toast('Used '+c.amt+' from '+(s.name||id)+c.note+(navigator.onLine===false?' \u00b7 saved on this device; it uploads when there is signal':''),awRef(r.e.id));
+  r.p.catch(function(e){toast('Not saved ('+((e&&e.code)||'error')+'). Only the owner can use points.');});
+  useBusy=false; render();
 }
 /* Highest student number ever used: roster, saved stamps, imports and a stored high-water mark,
    so a removed student's number (and their old stamps / printed QR card) is never handed to someone new. */
@@ -1793,7 +1820,7 @@ function lkCodes(list){
 function ymdOf(ts){var d=new Date(ts); return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate();}
 function lkHist(id,x){
   var h=[];
-  (x.list||[]).forEach(function(a){h.push([ymdOf(a.ts),a.adj?-Math.abs(a.pts):a.pts]);});
+  (x.list||[]).forEach(function(a){h.push(a.adj&&a.rw?[ymdOf(a.ts),-Math.abs(a.pts),1]:[ymdOf(a.ts),a.adj?-Math.abs(a.pts):a.pts]);});
   ((imp.stamps&&imp.stamps[id])||[]).forEach(function(e){var p=String(e).split(':');h.push([Number(p[0])||0,Number(p[1])||0]);});
   ((imp.uses&&imp.uses[id])||[]).forEach(function(e){var p=String(e).split(':');h.push([Number(p[0])||0,-(Number(p[1])||0)]);});
   return h.filter(function(e){return e[1];}).sort(function(a,b){return b[0]-a[0];});
@@ -2045,11 +2072,24 @@ function viewAward(){
 function koboRow(label,id,kind,x,off){
   return '<div><span'+(off?' style="text-decoration:line-through;opacity:.6"':'')+'>'+label+'</span><span style="display:flex;gap:8px;align-items:center"><span class="mute" style="font-size:12px">Kobo</span>'+hideBtn(kind,id,x.k,off)+'</span></div>';
 }
+/* {sid:[keys of Kobo uses that look already recorded in the app]}: each app use matches at most one Kobo use */
+function koboDupUses(){
+  return memo('kdu',function(){var out={}, kc=Number(config.kstop)||0;
+    Object.keys(imp.usesRaw||{}).forEach(function(id){
+      var hid=((imp.hdoc||{}).u||{})[id]||[], app={};
+      awards.forEach(function(a){if(a.sid===id&&a.adj){var k=ymdOf(a.ts)+':'+r2(Math.abs(a.pts)); app[k]=(app[k]||0)+1;}});
+      keyed(imp.usesRaw[id]).forEach(function(x){if(hid.indexOf(x.k)>=0)return; var p=x.e.split(':'), d=Number(p[0])||0; if(kc&&d>=kc)return;
+        var k=d+':'+r2(Number(p[1])||0); if(app[k]){app[k]--; (out[id]||(out[id]=[])).push(x.k);}});});
+    return out;});
+}
+function koboDupNote(){var d=koboDupUses(), ids=Object.keys(d); if(!ids.length)return '';
+  var n=ids.reduce(function(a,id){return a+d[id].length;},0);
+  return '<div class="note warn kdup" style="margin-top:10px"><b>'+n+' Kobo point use'+(n===1?' looks':'s look')+' already recorded in this app</b> (same student, day and points): '+esc(ids.slice(0,8).map(function(id){return (roster[id]||{}).name||id;}).join(', '))+(ids.length>8?' and '+(ids.length-8)+' more':'')+'. Each is counted twice until you remove the Kobo copy: open the student\u2019s Stamp points and tap Remove on the row marked \u201calso in the app\u201d (it can be restored).</div>';}
 function koboUses(id){
-  var hid=((imp.hdoc||{}).u||{})[id]||[];
+  var hid=((imp.hdoc||{}).u||{})[id]||[], dup=koboDupUses()[id]||[];
   return keyed((imp.usesRaw&&imp.usesRaw[id])||[]).reverse().map(function(x){
     var p=x.e.split(':'), d=Number(p[0])||0, v=Number(p[1])||0;
-    return koboRow('Used -'+v+' \u00b7 '+(d?esc(dayStr(d)):'no date'),id,'u',x,hid.indexOf(x.k)>=0);
+    return koboRow('Used -'+v+' \u00b7 '+(d?esc(dayStr(d)):'no date')+(dup.indexOf(x.k)>=0?' \u00b7 <b style="color:var(--red,#B3261E)">also in the app</b>':''),id,'u',x,hid.indexOf(x.k)>=0);
   }).join('');
 }
 function koboHist(id,x){
@@ -2066,11 +2106,11 @@ function koboHist(id,x){
 function stRzIds(sid){var rz={}; Object.keys(GB.x||{}).forEach(function(iid){var v=(GB.x[iid]||{})[sid]; if(v&&Array.isArray(v.h))v.h.forEach(function(e){if(e.aw)rz[e.aw]=1;});}); return rz;}
 function stampHist(x,id){
   var av=overall(roster[id]||{},x.sum,x.used);
-  return '<div class="mute">Use points (deducts from earned'+(stAutoOn()?'; goes onto the major exam of this term':'')+')</div><div style="gap:8px;padding:6px 0;justify-content:flex-start"><input type="number" min="0" step="any" id="useamt" placeholder="Points" value="'+esc(usedraft)+'" style="width:110px"><button class="btn" data-use="'+esc(id)+'">Use points</button><span class="mute">Available: '+av+'</span></div>'+
+  return '<div class="mute">Use points (deducts from earned'+(stAutoOn()?'; goes onto the major exam of this term':'')+')</div><div style="gap:8px;padding:6px 0;justify-content:flex-start"><input type="number" min="0" step="any" id="useamt" placeholder="Points" value="'+esc(usedraft)+'" style="width:110px">'+(stAutoOn()?'<select id="userw" style="max-width:150px"><option value=""'+(userw?'':' selected')+'>On the exam</option><option value="1"'+(userw?' selected':'')+'>Reward only</option></select>':'')+'<button class="btn" data-use="'+esc(id)+'">Use points</button><span class="mute">Available: '+av+'</span></div>'+
     '<div class="mute" style="margin-top:6px">Stamp history</div>'+
     koboHist(id,x)+(x.list.length?x.list.map(function(a){
       var k='del'+a.id;
-      return '<div><span>'+(a.adj?'Used ':'')+(a.pts>0?'+':'')+a.pts+' · '+esc(fmt(a.ts))+(a.adj&&stAutoOn()&&!stRzIds(id)[a.id]?' <span class="mute">\u00b7 on the '+esc(TN[termOf(ymdOf(a.ts))]||'')+' exam</span>':'')+'</span><button class="btn '+(armed===k?'danger':'ghost')+'" style="padding:4px 10px" data-del="'+esc(a.id)+'">'+(armed===k?'Sure?':'Remove')+'</button></div>';
+      return '<div><span>'+(a.adj?'Used ':'')+(a.pts>0?'+':'')+a.pts+' · '+esc(fmt(a.ts))+(a.adj&&a.rw?' <span class="mute">\u00b7 reward</span>':'')+(a.adj&&!a.rw&&stAutoOn()&&!stRzIds(id)[a.id]&&termOf(ymdOf(a.ts))?' <span class="mute">\u00b7 on the '+esc(TN[termOf(ymdOf(a.ts))]||'')+' exam</span>':'')+'</span><button class="btn '+(armed===k?'danger':'ghost')+'" style="padding:4px 10px" data-del="'+esc(a.id)+'">'+(armed===k?'Sure?':'Remove')+'</button></div>';
     }).join(''):(x.kn||x.ku?'':'<div><span class="mute">'+(imp.at?'No stamps for this student in the import or given in this app.':'No stamps given in this app, and no KoboToolbox file imported yet.')+'</span></div>'));
 }
 /* ---- a student's record, laid out like a report card: summary tiles, then sections that open and close ---- */
@@ -2190,6 +2230,7 @@ function bindTotalsRows(root){
   Array.prototype.forEach.call(root.querySelectorAll('.hash[data-sf]'),function(h){h.onclick=function(e){e.stopPropagation(); toast('Not final yet \u00b7 so far '+h.getAttribute('data-sf'));};});
   bindRz(root);
   Array.prototype.forEach.call(root.querySelectorAll('[data-use]'),function(b){b.onclick=function(){usePoints(b.getAttribute('data-use'));};});
+  var urw=root.querySelector('#userw'); if(urw)urw.onchange=function(){userw=urw.value==='1';};
   var ua=root.querySelector('#useamt'); if(ua){ua.oninput=function(){usedraft=ua.value;}; ua.onkeydown=function(e){if(e.key==='Enter'){usedraft=ua.value;if(expanded)usePoints(expanded);}};}
   Array.prototype.forEach.call(root.querySelectorAll('[data-ex]'),function(r){r.onclick=function(){var id=r.getAttribute('data-ex');expanded=expanded===id?null:id;armed=null;render();};});
   Array.prototype.forEach.call(root.querySelectorAll('[data-hide]'),function(b){b.onclick=function(ev){
@@ -2530,6 +2571,7 @@ function viewImport(){
     '<div class="note" style="margin-top:12px"><b>Stopped using Kobo?</b> Set the day you started giving stamps and scanning participation with this page instead. Kobo stamps, participation and point uses dated on or after it are left out, so nothing is counted twice; everything before it still counts.'+
     '<div class="flex" style="margin-top:8px"><input type="date" id="kstop" style="max-width:200px" value="'+(draft.kstop!==undefined?esc(draft.kstop):(config.kstop?ymdInput(config.kstop):''))+'"><button class="btn ghost" id="kstopsave">Save</button></div>'+
     (config.kstop?'<p class="mute" style="margin:6px 0 0">Kobo is used up to '+esc(dayStr(Number(config.kstop)-1>0?prevDay(config.kstop):config.kstop))+'. '+(imp.kcut?imp.kcut+' Kobo entr'+(imp.kcut===1?'y':'ies')+' dated on or after '+esc(dayStr(config.kstop))+' '+(imp.kcut===1?'is':'are')+' left out.':'No Kobo entries are dated after that.')+' To use Kobo again, clear the date and save.</p>':'')+'</div>'+
+    koboDupNote()+'<p class="mute" style="margin:8px 0 0">Using Kobo only as a backup when the app cannot be used? Leave the date above empty; point uses recorded in both are flagged here.</p>'+
     '<div id="impmsg" class="note" style="display:none"></div></div>'+
     '<div class="card"><h2>Current import</h2>'+
     (imp.at?'<p>'+imp.cnt+' stamps, '+(imp.pcnt||0)+' participation scans and '+(imp.ucnt||0)+' point uses, imported '+esc(fmt(imp.at))+'.'+(unl.length?' <b>'+unl.length+' scan'+(unl.length>1?'s':'')+' not matched:</b> '+esc(unl.slice(0,8).join('; '))+(unl.length>8?'…':''):' All matched.')+'</p>'+
@@ -4579,7 +4621,7 @@ function stAutoOn(){return !!config.stAuto&&stampsOn()&&gpUse()==='d';}
 function stUsedPool(s,t){
   return memo('su'+s.id+'|'+t,function(){
     var rz={}; Object.keys(GB.x||{}).forEach(function(iid){var v=(GB.x[iid]||{})[s.id]; if(v&&Array.isArray(v.h))v.h.forEach(function(e){if(e.aw)rz[e.aw]=1;});});
-    var x=totM()[s.id], n=0; if(x)x.list.forEach(function(a){if(a.adj&&!rz[a.id]&&termOf(ymdOf(a.ts))===t)n+=Math.abs(a.pts);});
+    var x=totM()[s.id], n=0; if(x)x.list.forEach(function(a){if(a.adj&&!a.rw&&!rz[a.id]&&termOf(ymdOf(a.ts))===t)n+=Math.abs(a.pts);});
     ((imp.uses&&imp.uses[s.id])||[]).forEach(function(e){var p=String(e).split(':'); if(termOf(p[0])===t)n+=Number(p[1])||0;});
     return r2(n);});
 }
@@ -5160,6 +5202,90 @@ function stGive(id){
   SC.stlog.unshift(e); SC.ask=null;
   SC.hold=performance.now()+900; scBeep(true); scShow('ok',st.name+'  +'+p,(st.sch?st.sch+' \u00b7 ':'')+'stamp saved'+also); stBar(); stList();
 }
+function suOpen(){SC.mode='use'; SC.ucur=null; SC.ulog=SC.ulog||[]; SC.ubusy=false; scOpen();}
+function suClose(){var ov=document.getElementById('scanov'); if(ov)ov.classList.remove('suon');}
+function suHit(id){
+  var st=roster[id], day=scToday(), now=Date.now();
+  if(SC.ucur){if(SC.ucur.sid!==id){scBeep(false); scShow('dup','Finish first','Tap Use or Cancel for '+((roster[SC.ucur.sid]||{}).name||''));} SC.last=SC.ucur.txt; return;}
+  if(blkOnId(id,st.blk,day)===null){scBeep(false); scShow('bad',st.name,'Marked as not enrolled today. If they are back, change it in Setup \u2192 Class list.'); return;}
+  if(!db){scBeep(false); scShow('bad','Not saved','Saving is not available in this view'); return;}
+  var prev=SC.ulog.filter(function(e){return e.sid===id;})[0];
+  SC.ucur={sid:id,txt:SC.last,v:'',rw:false,warn:prev&&now-prev.ts<60000?'Used '+prev.amt+' points '+Math.max(1,Math.round((now-prev.ts)/1000))+' seconds ago. Check before using more.':''};
+  SC.hold=Infinity; scBeep(true); var c=stUseCheck(id,0,false); scShow(SC.ucur.warn?'dup':'ok',st.name,'Available: '+(c.av!==undefined?c.av:suAvail(id))+' points'); suPanel();
+}
+function suAvail(id){var s=roster[id]||{}, x=totals()[id]||{sum:0,used:0}; return overall(s,x.sum,x.used);}
+/* the most that can be used now: everything for a reward; for the exam, the largest amount the rules accept */
+function suMax(id,rw){var av=suAvail(id); if(!(stAutoOn()&&!rw&&termOf(ymdOf(Date.now()))))return av;
+  var st=Object.assign({id:id},roster[id]||{}), tt=termOf(ymdOf(Date.now())), rate=stRate(), rem=r2(stUsedPool(st,tt)%rate), best=0;
+  /* amounts that complete whole score points: rate-rem, 2*rate-rem, ...; the largest the rules accept */
+  for(var k=1;k<1000;k++){var a=r2(k*rate-rem); if(a<=0)continue; if(a>av+1e-9)break; if(stUseCheck(id,a,false).ok)best=a;} return best;}
+function suPanel(){
+  var b=document.getElementById('scstp'); if(!b)return;
+  var cu=SC.ucur, ov=document.getElementById('scanov'); if(ov)ov.classList.toggle('suon',!!cu);
+  if(!cu){b.innerHTML='<div class="stl">Scan a student\u2019s card. You will see their points and type how many to use.</div>'; return;}
+  var st=roster[cu.sid]||{}, av=suAvail(cu.sid), tt=termOf(ymdOf(Date.now())), ex=stAutoOn()&&!!tt, used=0;
+  if(tt)used=stUsedPool(Object.assign({id:cu.sid},st),tt);
+  var info='Available <b>'+av+'</b> point'+(av===1?'':'s');
+  if(ex){var f=stUseFit(Object.assign({id:cu.sid},st),tt,0);
+    info+=' \u00b7 used for the '+TN[tt]+' exam so far: '+used+'<br>'+(!f.exams?'No '+TN[tt]+' major exam yet; exam points go on once it is added and scored':!f.scored?f.name+' has no score yet; exam points go on once it is scored':esc(f.name)+': room for +'+Math.max(0,f.fits)+' (at '+f.rate+' point'+(f.rate===1?'':'s')+' each)');}
+  var c=cu.v===''?null:stUseCheck(cu.sid,cu.v,cu.rw);
+  var line=!c?'Type the points to use':c.ok?'Use '+c.amt+' \u2192 '+c.left+' left'+c.note.replace(/^ \u2192 /,' \u00b7 '):c.msg;
+  var keys=['1','2','3','4','5','6','7','8','9','.','0','\u232b'];
+  b.innerHTML='<div class="suw">'+(cu.warn?'<div class="suwarn">'+esc(cu.warn)+'</div>':'')+'<div class="stq">'+esc(st.name||cu.sid)+'</div><div class="sui">'+info+'</div>'+
+    (ex?'<div class="surw"><button data-su="rw0"'+(cu.rw?'':' class="on"')+'>On the exam</button><button data-su="rw1"'+(cu.rw?' class="on"':'')+'>Reward only</button></div>':'')+
+    '<div class="kpv"><b id="suv">'+(cu.v===''?'&nbsp;':esc(cu.v))+'</b><span>points</span></div>'+
+    '<div class="suq">'+['1','2','5','10'].map(function(n){return '<button data-su="q'+n+'">'+n+'</button>';}).join('')+'<button data-su="all">All</button></div>'+
+    '<div class="sul '+(c&&!c.ok?'bad':'')+'" id="sul">'+esc(line)+'</div>'+
+    '<div class="kpg">'+keys.map(function(x){return '<button data-su="k'+x+'">'+x+'</button>';}).join('')+'</div>'+
+    '<div class="kpa"><button data-su="cancel">Cancel</button><button data-su="ok" class="kok"'+(c&&c.ok?'':' disabled')+'>Use</button></div></div>';
+  Array.prototype.forEach.call(b.querySelectorAll('[data-su]'),function(x){x.onclick=function(){suKey(x.getAttribute('data-su'));};});
+}
+function suKey(x){
+  var cu=SC.ucur; if(!cu)return;
+  if(x==='cancel'){var nm=(roster[cu.sid]||{}).name||''; SC.ucur=null; SC.hold=performance.now()+900; SC.lastAt=Date.now(); scShow('','Nothing used',nm+' \u00b7 scan the next card'); suPanel(); return;}
+  if(x==='rw0'||x==='rw1'){cu.rw=x==='rw1'; suPanel(); return;}
+  if(x==='all'){var m=suMax(cu.sid,cu.rw); cu.v=m>0?String(m):''; suPanel(); return;}
+  if(x.charAt(0)==='q'){cu.v=x.slice(1); suPanel(); return;}
+  if(x.charAt(0)==='k'){var k=x.slice(1);
+    if(k==='\u232b')cu.v=cu.v.slice(0,-1);
+    else if(k==='.'){if(cu.v.indexOf('.')<0)cu.v=(cu.v||'0')+'.';}
+    else if(cu.v.length<7&&!(/\.\d\d$/.test(cu.v)))cu.v=(cu.v==='0'?'':cu.v)+k;
+    suPanel(); return;}
+  if(x==='ok'){
+    if(SC.ubusy)return;
+    var rw=!!(stAutoOn()&&cu.rw), c=stUseCheck(cu.sid,cu.v,rw);
+    if(!c.ok){scBeep(false); scShow('bad',(roster[cu.sid]||{}).name||'',c.msg); suPanel(); return;}
+    SC.ubusy=true;
+    var st=roster[cu.sid]||{}, r=stUseSave(cu.sid,c,rw,'scanner'), ent={id:r.e.id,sid:cu.sid,name:st.name||cu.sid,amt:c.amt,rw:rw,ts:r.e.ts};
+    r.p.catch(function(err){SC.ulog=SC.ulog.filter(function(y){return y!==ent;}); suList();
+      scShow('bad','NOT saved: '+ent.name,'The '+ent.amt+' points were not taken. Error: '+((err&&err.code)||'unknown'));});
+    SC.ulog.unshift(ent); SC.ucur=null; SC.ubusy=false; SC.hold=performance.now()+900; SC.lastAt=Date.now();
+    scBeep(true); scShow('ok',ent.name+'  \u2212'+c.amt,c.left+' left'+c.note+(navigator.onLine===false?' \u00b7 saved on this device':'')); suPanel(); suList(); return;}
+}
+function suList(){
+  var l=document.getElementById('sclst'), h=document.getElementById('scn'); if(!l)return;
+  var sum=r2(SC.ulog.reduce(function(a,e){return a+e.amt;},0));
+  if(h)h.textContent=SC.ulog.length?SC.ulog.length+' use'+(SC.ulog.length===1?'':'s')+' this session \u00b7 \u2212'+sum:'No points used yet';
+  l.innerHTML='';
+  SC.ulog.slice(0,40).forEach(function(e){
+    var d=document.createElement('div'), s=document.createElement('span');
+    s.textContent=new Date(e.ts).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})+'  '+e.name+'  \u2212'+e.amt+(e.rw?' (reward)':''); d.appendChild(s);
+    var b=document.createElement('button'); b.textContent='Undo'; b.onclick=function(){suUndo(e);}; d.appendChild(b); l.appendChild(d);
+  });
+}
+function suUndo(e){
+  if(!db)return;
+  awDel(e.id).catch(function(err){
+    if(SC.ulog.indexOf(e)<0){SC.ulog.unshift(e); SC.ulog.sort(function(x,y){return y.ts-x.ts;});} suList();
+    scShow('bad','Undo NOT saved: '+e.name,'The '+e.amt+' points are still used. Error: '+((err&&err.code)||'unknown'));});
+  fresh(); logEv('use','Undid use of '+e.amt+' points from '+e.name+' (scanner)',e.sid);
+  SC.ulog=SC.ulog.filter(function(x){return x!==e;}); suList(); if(SC.ucur)suPanel(); scShow('','Taken back',e.amt+' points back to '+e.name);
+}
+addEventListener('keydown',function(e){
+  if(!SC.open||SC.mode!=='use'||!SC.ucur)return;
+  var k=e.key; if(/^[0-9.]$/.test(k))suKey('k'+k); else if(k==='Backspace')suKey('k\u232b'); else if(k==='Enter')suKey('ok'); else if(k==='Escape')suKey('cancel'); else return;
+  e.preventDefault();
+});
 function stUndo(e){
   if(!db)return;
   awDel(e.id).catch(function(err){
@@ -7228,6 +7354,7 @@ function bind(){
   bindAward(app);
   var sob=$('#scopen'); if(sob)sob.onclick=function(){SC.mode='part'; scOpen();};
   var stob=$('#stopen'); if(stob)stob.onclick=stOpen;
+  var suob=$('#suopen'); if(suob)suob.onclick=suOpen;
   var kst=$('#kstop'); if(kst)kst.onchange=function(){draft.kstop=kst.value;};
   var kss=$('#kstopsave'); if(kss)kss.onclick=function(){var v=String(draft.kstop!==undefined?draft.kstop:(kst?kst.value:'')); saveConfig({kstop:v?Number(v.replace(/-/g,'')):0}); draft.kstop=undefined;};
   var sct=$('#scclt'); if(sct)sct.onclick=function(){scAsk='t';render();};
@@ -8080,7 +8207,7 @@ function init(){
       loaded.roster=true; clearTimeout(timer); render();
     },onErr,true);
     db.collection('awards').onSnapshot(function(s){
-      AW.leg=s.docs.map(function(d){var o=d.data();return {id:d.id,sid:o.sid,pts:Number(o.pts)||0,ts:Number(o.ts)||0,adj:!!o.adj};});
+      AW.leg=s.docs.map(function(d){var o=d.data();return {id:d.id,sid:o.sid,pts:Number(o.pts)||0,ts:Number(o.ts)||0,adj:!!o.adj,rw:!!(o.adj&&o.rw)};});
       AW.leg.forEach(function(a){if(!AW.where[a.id])AW.where[a.id]='L';});
       PEND.aw=!!(s.metadata&&s.metadata.hasPendingWrites);
       AW.legOk=true; awRebuild(); if(!AW.mig){render(); awMaybeMigrate();}
