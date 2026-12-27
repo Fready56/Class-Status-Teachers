@@ -41,6 +41,8 @@ button:disabled{opacity:.45;cursor:default}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:0;margin:18px 0 4px;
   border-top:2px solid var(--ink);border-bottom:1px solid var(--line)}
 .stat{padding:14px 12px 13px;text-align:left;border-left:1px solid var(--line)}
+#tt{position:relative}#tt .stmp{position:absolute;top:12px;right:10px;width:30px;height:30px;color:#A97C12}
+@media (prefers-color-scheme:dark){#tt .stmp{color:#F5C542}}
 .stat:first-child{border-left:0;padding-left:0}
 .stat b{display:block;font:600 36px/1 var(--serif)}
 .stat .mute{display:block;margin-top:6px;font-size:13px}
@@ -113,7 +115,7 @@ details.per{border-radius:12px}
 <div class="card" id="res" hidden>
 <div class="who">Record of</div><div class="name" id="nm"></div>
 <div id="aw"></div><div id="mw"></div>
-<div class="grid"><div class="stat" id="tt"><b id="t"></b><span class="mute">Stamp points</span><span class="mute sm">not part of your grade</span></div><div class="stat" id="pt" hidden><b id="pc"></b><span class="mute" id="pl">Class participation</span><span class="mute sm" id="pci" hidden></span></div><div class="stat" id="atl" hidden><b id="ac"></b><span class="mute">Attendance</span><span class="mute sm" id="aci" hidden></span></div></div>
+<div class="grid"><div class="stat" id="tt"><svg class="stmp" viewBox="0 0 300 300" aria-hidden="true"><circle cx="150" cy="150" r="140" fill="none" stroke="currentColor" stroke-width="14"/><circle cx="150" cy="150" r="110" fill="none" stroke="currentColor" stroke-width="7"/><g fill="currentColor" transform="translate(113 62) scale(1.95)"><path d="M5 37.5 L20 35.5 V82.5 H27 V86 H4 V82.5 H11 V40.5 H5 Z"/><rect x="13.2" y="4" width="4" height="28" rx="1"/><path d="M17.2 4 H34 L28 11 L34 18 H17.2 Z"/></g></svg><b id="t"></b><span class="mute">Stamp points</span><span class="mute sm">not part of your grade</span></div><div class="stat" id="pt" hidden><b id="pc"></b><span class="mute" id="pl">Class participation</span><span class="mute sm" id="pci" hidden></span></div><div class="stat" id="atl" hidden><b id="ac"></b><span class="mute">Attendance</span><span class="mute sm" id="aci" hidden></span></div></div>
 <div id="hs"></div>
 <div id="ps"></div>
 <div id="as"></div>

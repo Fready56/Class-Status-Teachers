@@ -1,5 +1,5 @@
 /* Insinya, shared copy for teachers: only touches its own caches. lets admin.html open without signal. Upload this file next to admin.html. */
-var CACHE='class-status-shared-v84';
+var CACHE='class-status-shared-v85';
 var FONTS=/^https:\/\/fonts\.(googleapis|gstatic)\.com\//;
 var LIBS=[
  'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js',

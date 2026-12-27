@@ -748,6 +748,8 @@ button:disabled{opacity:.45;cursor:default}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:0;margin:18px 0 4px;
   border-top:2px solid var(--ink);border-bottom:1px solid var(--line)}
 .stat{padding:14px 12px 13px;text-align:left;border-left:1px solid var(--line)}
+#tt{position:relative}#tt .stmp{position:absolute;top:12px;right:10px;width:30px;height:30px;color:#A97C12}
+@media (prefers-color-scheme:dark){#tt .stmp{color:#F5C542}}
 .stat:first-child{border-left:0;padding-left:0}
 .stat b{display:block;font:600 36px/1 var(--serif)}
 .stat .mute{display:block;margin-top:6px;font-size:13px}
@@ -820,7 +822,7 @@ details.per{border-radius:12px}
 <div class="card" id="res" hidden>
 <div class="who">Record of</div><div class="name" id="nm"></div>
 <div id="aw"></div><div id="mw"></div>
-<div class="grid"><div class="stat" id="tt"><b id="t"></b><span class="mute">Stamp points</span><span class="mute sm">not part of your grade</span></div><div class="stat" id="pt" hidden><b id="pc"></b><span class="mute" id="pl">Class participation</span><span class="mute sm" id="pci" hidden></span></div><div class="stat" id="atl" hidden><b id="ac"></b><span class="mute">Attendance</span><span class="mute sm" id="aci" hidden></span></div></div>
+<div class="grid"><div class="stat" id="tt"><svg class="stmp" viewBox="0 0 300 300" aria-hidden="true"><circle cx="150" cy="150" r="140" fill="none" stroke="currentColor" stroke-width="14"/><circle cx="150" cy="150" r="110" fill="none" stroke="currentColor" stroke-width="7"/><g fill="currentColor" transform="translate(113 62) scale(1.95)"><path d="M5 37.5 L20 35.5 V82.5 H27 V86 H4 V82.5 H11 V40.5 H5 Z"/><rect x="13.2" y="4" width="4" height="28" rx="1"/><path d="M17.2 4 H34 L28 11 L34 18 H17.2 Z"/></g></svg><b id="t"></b><span class="mute">Stamp points</span><span class="mute sm">not part of your grade</span></div><div class="stat" id="pt" hidden><b id="pc"></b><span class="mute" id="pl">Class participation</span><span class="mute sm" id="pci" hidden></span></div><div class="stat" id="atl" hidden><b id="ac"></b><span class="mute">Attendance</span><span class="mute sm" id="aci" hidden></span></div></div>
 <div id="hs"></div>
 <div id="ps"></div>
 <div id="as"></div>
@@ -1337,7 +1339,7 @@ var grpLast={totalsg:'totals',setup:'roster',care:'guide'};
 function grpOf(t){for(var g in GROUPS){if(GROUPS[g].some(function(x){return x[0]===t;}))return g;} return null;}
 var blk='', pv=null, tq='';
 var loaded={roster:false,awards:false,config:false,imp:false}, slow=false, ready=false;
-var APP_VER='2026-12-27 v84', PST={ok:null,err:'',keep:null}, NOCOPY=false, UPD=null;
+var APP_VER='2026-12-27 v85', PST={ok:null,err:'',keep:null}, NOCOPY=false, UPD=null;
 var draft={rjoin:'',roster:'',rblk:null,link:null,form:null,csv:'',period:'',subj:undefined};
 var busy=false, usedraft='', useBusy=false, userw=false, lastAw={};
 
@@ -1560,7 +1562,7 @@ function awMigrate(force){
   }).catch(function(e){
     var m=(e&&e.message)||'', c=(e&&e.code)||'';
     if(c==='permission-denied'){AW.legacyOnly=true; awRuleNote(); AW.migMsg='Stamps were not moved: the Firebase rules do not allow "awd" records yet.';}
-    else if(/^(check|totals):/.test(m)){AW.migMsg='Stamps were not moved: the check found a difference, so the old records were kept and still count. Tell your assistant.'; toast(AW.migMsg); AW.migAt=Date.now()+86400000;}
+    else if(/^(check|totals):/.test(m)){AW.migMsg='Stamps were not moved: the check found a difference, so the old records were kept and still count. Nothing was lost, and Insinya will check again tomorrow.'; toast(AW.migMsg); AW.migAt=Date.now()+86400000;}
     else AW.migMsg='';
     return null;
   }).then(function(r){AW.mig=false; render(); return r;});
@@ -1985,7 +1987,7 @@ function exportStudents(pub,quiet){
     if(m==='nosec')toast('Could not save the lookup key ('+(c||'error')+'), so nothing was published. Check the connection and sign-in, then try again.');
     else if(m==='nopub')toast('Publishing is not set up yet. Add the public Firebase project values first.');
     else if(m==='wrongacct')toast('Sign in with '+FB_EMAIL+' to publish.');
-    else if(m==='big')toast('A data file is too large to publish. Tell your assistant.');
+    else if(m==='big')toast('The student data is too large to publish, so nothing was published. The students\' page still shows the last version. Please report this to the Insinya developer so it can be fixed.');
     else if(c==='permission-denied')toast('Publish was refused. Check the public project rules and the Google account.');
     else if(/popup/.test(c))toast('The sign-in popup was blocked or closed. Allow pop-ups for this site and try again.');
     else if(c==='auth/unauthorized-domain')toast('Sign-in is not allowed on '+location.hostname+' in your lookup project ('+PUB_CONFIG.projectId+'). Add it there: Authentication \u2192 Settings \u2192 Authorized domains.');
@@ -7362,7 +7364,7 @@ function uiSwitch(){
 }
 /* the sun over the hills follows the connection too */
 
-var UI_WI='<svg class="wi" viewBox="0 0 34 86" aria-hidden="true"><path d="M5 37.5 L20 35.5 V82.5 H27 V86 H4 V82.5 H11 V40.5 H5 Z"/><rect x="13.2" y="4" width="4" height="28" rx="1"/><path d="M17.2 4 H34 L28 11 L34 18 H17.2 Z"/></svg>', UI_WM='<span class="wm" role="img" aria-label="Insinya">'+UI_WI+'nsinya</span>', UI_TAG='<span class="wtag">The free class record for teachers</span>';
+var UI_WI='<svg class="wi" viewBox="0 0 34 86" aria-hidden="true"><path d="M5 37.5 L20 35.5 V82.5 H27 V86 H4 V82.5 H11 V40.5 H5 Z"/><rect x="13.2" y="4" width="4" height="28" rx="1"/><path d="M17.2 4 H34 L28 11 L34 18 H17.2 Z"/></svg>', UI_WM='<span class="wm" role="img" aria-label="Insinya">'+UI_WI+'nsinya</span>', UI_TAG='<span class="wtag">A class record you can trust</span>';
 function uiNav(tabs,g){
   return '<nav class="tabs n'+tabs.length+'" aria-label="Sections"><div class="sbrand"><span>'+UI_WM+UI_TAG+'</span></div>'+tabs.map(function(x){
     var on=tab===x[0]||(g&&x[0]==='@'+g);
@@ -7958,7 +7960,7 @@ function lkPoster(){
   return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Insinya lookup</title><style>@page{size:A4;margin:18mm}body{font:16px/1.4 system-ui,"Segoe UI",Roboto,sans-serif;color:#0D3B36;text-align:center;margin:0}'+
     'h1{font-size:34px;margin:10mm 0 2mm}p{margin:2mm 0}.q{width:120mm;height:120mm;margin:8mm auto}.q svg{width:100%;height:100%}.u{font-size:11px;color:#555;word-break:break-all;max-width:160mm;margin:6mm auto 0}</style></head><body>'+
     '<h1>Check your class record</h1><p style="font-size:20px">'+esc(schName())+'</p>'+((CONN&&CONN.name)?'<p>'+esc(CONN.name)+'</p>':'')+
-    '<div class="q">'+qrSvg(u)+'</div><p style="font-size:18px">Scan, then sign in with your student ID, your code and your name.</p><p class="u">'+esc(u)+'</p><p class="u" style="margin-top:3mm">Made with Insinya, the free class record for teachers</p></body></html>';
+    '<div class="q">'+qrSvg(u)+'</div><p style="font-size:18px">Scan, then sign in with your student ID, your code and your name.</p><p class="u">'+esc(u)+'</p><p class="u" style="margin-top:3mm">Made with Insinya, a class record you can trust</p></body></html>';
 }
 
 function connCard(){
