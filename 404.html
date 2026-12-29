@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<!-- Insinya has moved. Copyright (C) 2026 Ryan Greg. GNU AGPL v3 or later. Source: https://github.com/insinya/insinya -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Insinya has moved</title>
+<script>
+/* Send every old link (the app, the students' page, printed QR codes and cards) to the same page at the new address,
+   keeping everything after the address, such as ?t=... codes. */
+(function(){
+  var OLD = '/Class-Status-Teachers/', NEW = 'https://insinya.github.io/insinya/';
+  var p = location.pathname, i = p.indexOf(OLD);
+  var rest = i >= 0 ? p.slice(i + OLD.length) : '';
+  window.__to = NEW + rest + location.search + location.hash;
+  try { location.replace(window.__to); } catch (e) { location.href = window.__to; }
+})();
+</script>
+<style>
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0D5C55;color:#fff;font:17px/1.6 Lexend,system-ui,sans-serif;padding:24px;box-sizing:border-box}
+main{max-width:30em;text-align:center}
+.wm{font:600 48px/1 Lora,Georgia,serif;letter-spacing:-.015em}.wm svg{height:.86em;width:.34em;fill:#F5C542;margin-right:.02em}
+h1{font-size:22px;font-weight:600;margin:24px 0 8px}p{margin:0 0 14px;color:#DDF0E8}
+a{color:#12302C;background:#F5C542;display:inline-block;padding:12px 22px;border-radius:12px;font-weight:600;text-decoration:none;margin:6px 0 18px}
+a:focus-visible{outline:3px solid #fff;outline-offset:3px}.n{font-size:14px}
+</style>
+</head>
+<body>
+<main>
+<div class="wm" role="img" aria-label="Insinya"><svg viewBox="0 0 34 86" aria-hidden="true"><path d="M5 37.5 L20 35.5 V82.5 H27 V86 H4 V82.5 H11 V40.5 H5 Z"/><rect x="13.2" y="4" width="4" height="28" rx="1"/><path d="M17.2 4 H34 L28 11 L34 18 H17.2 Z"/></svg>nsinya</div>
+<h1>Insinya has moved</h1>
+<p>The teachers' copy of Insinya now lives at a new address. Please update your bookmark.</p>
+<a id="go" href="https://insinya.github.io/insinya/">Open the new address</a>
+<p class="n">If Insinya asks you to set up again at the new address, paste your set-up code (on a device that still has it: <b>Tools → Backup → Copy set-up code</b>), or enter your Firebase details again. Your class data is safe: it is in your own Firebase account.</p>
+</main>
+<script>document.getElementById('go').href = window.__to || 'https://insinya.github.io/insinya/';</script>
+</body>
+</html>
